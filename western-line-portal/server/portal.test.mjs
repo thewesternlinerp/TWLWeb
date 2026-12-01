@@ -166,6 +166,11 @@ test('Discord authentication, division qualifications, community reviews and Fiv
   assert.deepEqual(profile.roles,[{id:role,name:'MET Member'}]);
   assert.equal(profile.leadership,true);
   assert.deepEqual(profile.manageableRoles.map(item => item.id),[role,erptQualification,rtpcQualification]);
+  assert.equal(profile.manageableRoles.find(item => item.id === erptQualification).groupId,'erpt');
+  for (const [department, group] of [['met','dsu'],['las','hems'],['lfb','usar']]) {
+    assert.ok(profile.roleDepartments.find(item => item.id === department).groups.some(item => item.id === group));
+    assert.ok(!profile.manageableRoles.some(item => item.groupId === group));
+  }
   assert.equal((await get('/api/me',leaderSession+'invalid')).status,401);
   const change = {userId:member,roleId:role,action:'add'};
   assert.equal((await post('/api/roles',memberSession,change)).status,403);
@@ -206,8 +211,11 @@ test('Discord authentication, division qualifications, community reviews and Fiv
   const developerSession = session(await login(developer));
   assert.equal((await (await get('/api/me',developerSession)).json()).leadership,true);
   assert.equal((await (await get('/api/tickets',developerSession)).json()).records.length,2);
-  assert.deepEqual((await (await get('/api/me',supervisorSession)).json()).manageableRoles,
-    [{id:erptQualification,name:'Standard Response Driver',division:'ERPT'}]);
+  const supervisorProfile = await (await get('/api/me',supervisorSession)).json();
+  assert.deepEqual(supervisorProfile.manageableRoles,
+    [{id:erptQualification,name:'Standard Response Driver',groupId:'erpt'}]);
+  assert.deepEqual(supervisorProfile.roleDepartments.map(department => [department.id, ...department.groups.map(group => group.id)]),
+    [['met','erpt']]);
   const qualification = {userId:member,roleId:erptQualification,action:'add'};
   assert.equal((await post('/api/roles',supervisorSession,qualification)).status,403);
   membership.get(member).roles.push(erptRole);

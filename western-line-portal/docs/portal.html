@@ -7,8 +7,8 @@
   <title>Member portal | The Western Line</title>
   <link rel="icon" href="media/roundel.png">
   <link rel="stylesheet" href="style.css?v=3">
-  <link rel="stylesheet" href="portal.css?v=6">
-  <script type="module" src="portal.js?v=7"></script>
+  <link rel="stylesheet" href="portal.css?v=7">
+  <script type="module" src="portal.js?v=8"></script>
 </head>
 <body class="portal-dashboard">
   <a href="#main" class="skip">Skip to content</a>
@@ -236,13 +236,20 @@
           <div class="dashboard-panel dashboard-form-panel">
             <h2>Update a member’s Discord roles</h2>
             <p id="role-management-help">Add or remove an approved role for a member of The Western Line.</p>
-            <form id="role-form">
-              <label>Member’s Discord user ID<input name="userId" type="text" inputmode="numeric" required pattern="[0-9]{17,20}" maxlength="20" autocomplete="off"></label>
+            <div class="role-browser">
+              <h3>Department</h3>
+              <div id="role-departments" class="role-choices" role="group" aria-label="Department"></div>
+              <h3>Division or category</h3>
+              <div id="role-divisions" class="role-choices" role="group" aria-label="Division or category"></div>
+            </div>
+            <p id="role-group-empty" role="status" hidden>No roles are approved for portal changes in this category yet.</p>
+            <form id="role-form" hidden>
               <label>Role<select name="roleId" id="manageable-roles" required></select></label>
+              <label>Member’s Discord user ID<input name="userId" type="text" inputmode="numeric" required pattern="[0-9]{17,20}" maxlength="20" autocomplete="off"></label>
               <label>Action<select name="action"><option value="add">Add role</option><option value="remove">Remove role</option></select></label>
               <button class="dashboard-button dashboard-button-primary" type="submit">Update role</button>
-              <p class="dashboard-feedback" role="status" id="role-feedback"></p>
             </form>
+            <p class="dashboard-feedback" role="status" id="role-feedback"></p>
           </div>
         </section>
       </main>

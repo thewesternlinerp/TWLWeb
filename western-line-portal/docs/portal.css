@@ -295,6 +295,12 @@
 .dashboard-form-panel label { display: grid; gap: .32rem; margin-top: .87rem; }
 .dashboard-form-panel textarea { resize: vertical; }
 .dashboard-form-panel button { margin-top: .85rem; }
+.role-browser { display: grid; gap: .55rem; margin: 1rem 0; padding-block-end: 1rem; border-bottom: 1px solid var(--portal-line); }
+.role-browser h3 { font-size: .88rem; color: var(--portal-muted); letter-spacing: 0; }
+.role-browser .role-choices { display: flex; flex-wrap: wrap; gap: .4rem; }
+.role-browser .role-choices + h3 { margin-top: .45rem; }
+.role-browser .dashboard-button { margin: 0; white-space: normal; text-align: start; }
+.role-browser .dashboard-button[aria-pressed="true"] { background: var(--twl-gold-gradient); border-color: var(--portal-accent); color: #251b13; }
 .dashboard-main .dashboard-feedback { margin-top: .58rem; color: #ffd49c; }
 .dashboard-feedback:empty { display: none; }
 .dashboard-main #no-roles, .dashboard-main #no-matching-roles { margin-top: .75rem; }

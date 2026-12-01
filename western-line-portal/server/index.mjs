@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { guildId, isSnowflake, openSeal, readConfig, seal } from './config.mjs';
 import { createCommunity } from './community.mjs';
 import { createFiveMBridge } from './fivem.mjs';
-import { leadershipRoles, roleAccess } from './qualifications.mjs';
+import { leadershipRoles, roleAccess, roleDepartments } from './qualifications.mjs';
 
 const discordApi = 'https://discord.com/api/v10';
 const discordUserAgent = 'DiscordBot (https://github.com/thewesternlinerp/TWLWeb, 1.0.0)';
@@ -168,15 +168,16 @@ export function createHandler(config, fetchDiscord = fetch) {
     roles.sort((a,b) => b.position - a.position);
     const {user, nick} = auth.member;
     const present = ({id,name}) => ({id,name});
+    const manageableRoles = roles.flatMap(role => {
+      const access = manageableRole(auth, role);
+      return access ? [{...present(role), groupId:access.division.id}] : [];
+    });
     return {
       user:{ id:auth.id, username:user.username, displayName:nick || user.global_name || user.username,
         avatarUrl:user.avatar && /^[a-z0-9_]+$/i.test(user.avatar) ? `https://cdn.discordapp.com/avatars/${auth.id}/${user.avatar}.webp?size=96` : null },
       roles:roles.filter(role => auth.member.roles.includes(role.id) && role.id !== guildId).map(present),
-      manageableRoles:roles.flatMap(role => {
-        const access = manageableRole(auth, role);
-        if (!access) return [];
-        return [{...present(role), ...(access.division && { division:access.division.name })}];
-      }),
+      manageableRoles,
+      roleDepartments:roleDepartments(auth.leadership,manageableRoles),
       applicationsEnabled:Boolean(config.applicationsChannel),
       announcementsEnabled:Boolean(config.announcementsChannel),
       leadership:auth.leadership

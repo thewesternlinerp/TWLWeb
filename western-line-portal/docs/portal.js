@@ -15,6 +15,9 @@ let memberRoles = [];
 let sessionVersion = 0;
 let memberId = '';
 let fivemRequest;
+let managementRoles = [];
+let activeRoleDepartment = '';
+let activeRoleGroup = '';
 const communityViews = new Set(['applications','tickets','announcements']);
 const feedRequests = new Map();
 
@@ -81,8 +84,55 @@ function renderRoles() {
   element('no-matching-roles').hidden = total === 0 || matches.length !== 0;
 }
 
+function categoryButton({id, name}, select) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.value = id;
+  button.className = 'dashboard-button dashboard-button-quiet';
+  button.textContent = name;
+  button.addEventListener('click', select);
+  return button;
+}
+
+function selectRoleGroup(groupId, preferredRole) {
+  activeRoleGroup = groupId;
+  for (const button of element('role-divisions').children) {
+    button.setAttribute('aria-pressed', String(button.value === groupId));
+  }
+  const roles = managementRoles.filter(role => role.groupId === groupId);
+  const select = element('manageable-roles');
+  select.replaceChildren(...roles.map(role => new Option(role.name, role.id)));
+  if (roles.some(role => role.id === preferredRole)) select.value = preferredRole;
+  element('role-form').hidden = roles.length === 0;
+  element('role-group-empty').hidden = !groupId || roles.length > 0;
+}
+
+function selectRoleDepartment(department, preferredGroup, preferredRole) {
+  activeRoleDepartment = department?.id || '';
+  for (const button of element('role-departments').children) {
+    button.setAttribute('aria-pressed', String(button.value === activeRoleDepartment));
+  }
+  const groups = department?.groups || [];
+  element('role-divisions').replaceChildren(...groups.map(group =>
+    categoryButton(group, () => selectRoleGroup(group.id))
+  ));
+  const selected = groups.find(group => group.id === preferredGroup) || groups[0];
+  selectRoleGroup(selected?.id || '', preferredRole);
+}
+
+function renderRoleManagement(departments, roles) {
+  managementRoles = roles;
+  const department = departments.find(item => item.id === activeRoleDepartment) || departments[0];
+  element('role-departments').replaceChildren(...departments.map(item =>
+    categoryButton(item, () => {
+      if (item.id !== activeRoleDepartment) selectRoleDepartment(item);
+    })
+  ));
+  selectRoleDepartment(department, activeRoleGroup, element('manageable-roles').value);
+}
+
 function populate(member) {
-  const { user, roles, manageableRoles, applicationsEnabled, announcementsEnabled, leadership } = member;
+  const { user, roles, manageableRoles, roleDepartments, applicationsEnabled, announcementsEnabled, leadership } = member;
   memberId = user.id;
   memberRoles = roles;
   renderRoles();
@@ -104,31 +154,17 @@ function populate(member) {
   element('welcome-subtitle').textContent = 'Check your roles, explore departments or jump into FiveM.';
   sessionLabel.textContent = user.displayName;
 
-  const roleSelect = element('manageable-roles');
-  const previousRole = roleSelect.value;
-  const roleGroups = new Map();
-  for (const role of manageableRoles) {
-    const label = role.division || 'Other approved roles';
-    if (!roleGroups.has(label)) {
-      const group = document.createElement('optgroup');
-      group.label = label;
-      roleGroups.set(label, group);
-    }
-    roleGroups.get(label).append(new Option(role.name, role.id));
-  }
-  roleSelect.replaceChildren(...roleGroups.values());
+  renderRoleManagement(roleDepartments || [], manageableRoles);
   element('role-management-help').textContent = leadership
     ? 'Add or remove an approved Discord role for a Western Line member.'
     : 'Add or remove a qualification for another member of your division.';
-  if (manageableRoles.some(role => role.id === previousRole)) roleSelect.value = previousRole;
-
   const available = new Set(['overview', 'profile', 'fivem']);
   if (applicationsEnabled) {
     available.add('applications');
     available.add('tickets');
   }
   if (announcementsEnabled) available.add('announcements');
-  if (manageableRoles.length) available.add('role-management');
+  if (roleDepartments?.length) available.add('role-management');
   for (const link of navigation) link.hidden = !available.has(link.dataset.view);
   element('guest-sign-in').hidden = true;
   element('overview-account').hidden = false;
@@ -145,7 +181,7 @@ function showSignedOut(message) {
   element('member-name').textContent = '';
   element('member-handle').textContent = '';
   element('avatar').src = 'media/roundel.png';
-  element('manageable-roles').replaceChildren();
+  renderRoleManagement([], []);
   element('fivem-details').hidden = true;
   element('fivem-cad-list').replaceChildren();
   element('fivem-bridge-status').textContent = '';
