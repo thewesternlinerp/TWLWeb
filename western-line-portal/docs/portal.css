@@ -191,6 +191,8 @@
 .department-lfb { --department-accent:#ffa1a7; }
 .department-civ { --department-accent:#ffcb89; }
 .department-highways { --department-accent:#f8ea7a; }
+.department-btp { --department-accent:#d4b3ff; }
+.department-rnli { --department-accent:#ff9f67; }
 .application-departments { display: grid; gap: .6rem; margin-top: .9rem; }
 .application-department {
   display: block;
