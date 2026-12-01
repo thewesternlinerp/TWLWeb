@@ -89,6 +89,7 @@ function showView(requested = location.hash.slice(1), moveFocus = false) {
   }
   element('current-view').textContent = selected.textContent;
   if (communityViews.has(currentView) && previous !== currentView) loadFeed(currentView);
+  if (currentView === 'overview' && previous !== currentView && memberId) loadCalendar();
   if (currentView === 'fivem' && previous !== currentView) {
     loadFiveM();
     loadFleet();
@@ -202,9 +203,11 @@ function populate(member) {
   if (roleDepartments?.length) available.add('role-management');
   setViewAccess(available);
   element('guest-sign-in').hidden = true;
+  element('overview-calendar').hidden = false;
   element('overview-account').hidden = false;
   signOut.hidden = false;
   showView();
+  if (currentView === 'overview') loadCalendar();
 }
 
 function showSignedOut(message, reason) {
@@ -226,6 +229,8 @@ function showSignedOut(message, reason) {
   element('fleet-search-label').hidden = true;
   element('fleet-rows').replaceChildren();
   element('fleet-status').textContent = '';
+  element('overview-calendar').hidden = true;
+  element('calendar-events').replaceChildren();
   for (const badge of departmentBadges) badge.hidden = true;
   element('overview-role-total').textContent = '';
   element('overview-department-total').textContent = '';
@@ -428,6 +433,27 @@ function renderFleet() {
   if (!matches.length) rows.push(textNode('li','No matching vehicles.'));
   if (matches.length > 40) rows.push(textNode('li','Showing 40 of ' + matches.length + ' vehicles. Search to narrow the list.'));
   element('fleet-rows').replaceChildren(...rows);
+}
+
+async function loadCalendar() {
+  const version = sessionVersion;
+  const status = element('calendar-status');
+  const list = element('calendar-events');
+  status.textContent = 'Checking Discord events…';
+  try {
+    const {events} = await request('api/calendar', {signal:AbortSignal.timeout(24000)});
+    if (version !== sessionVersion) return;
+    list.replaceChildren(...events.map(event => {
+      const row = document.createElement('li');
+      const link = textNode('a', 'RSVP in Discord');
+      link.href = event.url;
+      row.append(textNode('h3',event.name),textNode('p',event.active ? 'Live now' : displayDate(event.startsAt,true)),link);
+      return row;
+    }));
+    status.textContent = events.length ? '' : 'No upcoming Discord events.';
+  } catch (error) {
+    if (version === sessionVersion) status.textContent = error.message;
+  }
 }
 
 async function loadFleet() {

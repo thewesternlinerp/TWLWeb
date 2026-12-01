@@ -152,5 +152,33 @@ export function createCommunity(config, discord, HttpError) {
     })) };
   }
 
-  return {submit, list, review, announcements};
+  async function calendar(auth) {
+    const events = await discord(`${guildPath}/scheduled-events`);
+    if (!Array.isArray(events)) throw new HttpError(502, 'Could not read Discord events.');
+    const upcoming = events.filter(event => isSnowflake(event.id) && event.guild_id === guildId
+      && [1,2].includes(event.status) && typeof event.name === 'string'
+      && Number.isFinite(Date.parse(event.scheduled_start_time)));
+    let canView = event => event.entity_type === 3 && event.channel_id === null;
+    if (upcoming.some(event => isSnowflake(event.channel_id))) {
+      const [guild, roles, channels] = await Promise.all([
+        discord(guildPath), discord(`${guildPath}/roles`), discord(`${guildPath}/channels`)
+      ]);
+      if (guild && Array.isArray(roles) && Array.isArray(channels)) {
+        const byId = new Map(channels.map(channel => [channel.id,channel]));
+        const external = canView;
+        canView = event => {
+          const channel = byId.get(event.channel_id);
+          return external(event) || Boolean(channel && canReadChannel(auth,guild,roles,channel));
+        };
+      }
+    }
+    return {events:upcoming.filter(canView)
+      .sort((a,b) => Date.parse(a.scheduled_start_time) - Date.parse(b.scheduled_start_time))
+      .slice(0,8).map(event => ({
+        name:event.name, startsAt:event.scheduled_start_time, active:event.status === 2,
+        url:`https://discord.com/events/${guildId}/${event.id}`
+      }))};
+  }
+
+  return {submit, list, review, announcements, calendar};
 }

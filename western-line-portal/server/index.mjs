@@ -247,6 +247,9 @@ export function createHandler(config, fetchDiscord = fetch) {
       if (request.method === 'GET' && pathname === '/api/announcements') {
         return reply(response,200,await community.announcements(await authenticate(request)));
       }
+      if (request.method === 'GET' && pathname === '/api/calendar') {
+        return reply(response,200,await community.calendar(await authenticate(request)));
+      }
       const requestRoute = pathname.match(/^\/api\/(applications|tickets)(\/review)?$/);
       if (requestRoute) {
         const [,kind,review] = requestRoute;

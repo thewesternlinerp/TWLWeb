@@ -71,6 +71,16 @@ test('Discord authentication, division qualifications, community reviews and Fiv
     assert.equal(headers.Authorization, 'Bot fake-bot-test-token');
     const base = `/guilds/${guildId}`;
     if (path === base) return Response.json({owner_id:leader});
+    if (path === base + '/scheduled-events') {
+      const event = {guild_id:guildId,status:1,scheduled_start_time:'2028-01-01T12:00:00Z'};
+      return Response.json([
+        {...event,id:'123450000000000016',name:'Community patrol',entity_type:3,channel_id:null},
+        {...event,id:'123450000000000017',name:'Restricted training',entity_type:2,channel_id:channel}
+      ]);
+    }
+    if (path === base + '/channels') return Response.json([
+      {id:channel,type:2,permission_overwrites:[{id:guildId,type:0,allow:'0',deny:'1024'}]}
+    ]);
     if (path === base + '/roles') {
       return Response.json([
         {id:role,name:'MET Member',permissions:'0',position:2},
@@ -206,6 +216,9 @@ test('Discord authentication, division qualifications, community reviews and Fiv
   assert.equal((await (await get('/api/tickets',memberSession)).json()).records[0].status,'Closed');
   assert.equal((await get('/api/announcements',memberSession)).status,403);
   assert.equal((await (await get('/api/announcements',leaderSession)).json()).posts[0].text,'Server opening');
+  assert.equal((await get('/api/calendar')).status,401);
+  assert.deepEqual((await (await get('/api/calendar',memberSession)).json()).events.map(event => event.name),['Community patrol']);
+  assert.equal((await (await get('/api/calendar',leaderSession)).json()).events.length,2);
 
   const supervisorSession = session(await login(supervisor));
   const developerSession = session(await login(developer));
