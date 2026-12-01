@@ -138,7 +138,7 @@ export function createCommunity(config, discord, HttpError) {
     const overwrites = channel?.permission_overwrites || [];
     const everyone = overwrites.find(item => item.type === 0 && item.id === guildId);
     const leakedAccess = overwrites.some(item => (BigInt(item.allow) & viewChannel)
-      && !(item.type === 0 && leadershipRoles.has(item.id))
+      && !(item.type === 0 && (leadershipRoles.has(item.id) || item.id === managementRole))
       && !(item.type === 1 && (leaders.has(item.id) || item.id === config.clientId || item.id === formerPortalBot)));
     if (channel?.guild_id !== guildId || channel.type !== 0 || !everyone || !(BigInt(everyone.deny) & viewChannel) || leakedAccess) {
       throw new HttpError(503, 'The private review channel is unavailable.');
