@@ -19,8 +19,8 @@ Install Node.js 22 or newer, open PowerShell in this folder and run `node server
 
 Upload the extracted `render.yaml` to the root of [TWLWeb](https://github.com/thewesternlinerp/TWLWeb). Upload the updated `western-line-portal` folder alongside it. The blueprint uses the existing `main` branch and creates one Free Node web service, with no database or disk. It generates the session key for you.
 
-1. In [Render](https://dashboard.render.com/), choose **New → Blueprint**, connect the TWLWeb repository, and review the Free plan. Application ID `1566252502419247164` is already set. When prompted, enter the OAuth client secret and rotated bot token in Render.
-2. Copy the service's assigned HTTPS URL. In the [Discord Developer Portal](https://discord.com/developers/applications/1566252502419247164/oauth2), add that URL followed by `/auth/callback` under **OAuth2 → Redirects**. Use the exact URL Render assigned. The member portal builds the authorization link with the `identify` scope.
+1. In [Render](https://dashboard.render.com/), choose **New → Blueprint**, connect the TWLWeb repository, and review the Free plan. The Blueprint sets the application ID to TWL Lil Helper (`1572169968911515720`). When prompted, enter that application's OAuth client secret and bot token in Render.
+2. Copy the service's assigned HTTPS URL. In [TWL Lil Helper’s OAuth2 settings](https://discord.com/developers/applications/1572169968911515720/oauth2), add that URL followed by `/auth/callback` under **Redirects** and save it. The production callback is `https://twl-member-portal.onrender.com/auth/callback`. The member portal requests the `identify` scope.
 3. Test the backend's `/api/status` and `/portal.html`, then set `portalOrigin` in GitHub’s `western-line-portal/docs/config.js` to the backend’s HTTPS origin. Keep that file public and only put the backend URL there.
 4. To enable role changes and applications, set `MANAGEABLE_ROLE_IDS` and `APPLICATIONS_CHANNEL_ID` in Render after checking the bot permissions and private channel access below.
 

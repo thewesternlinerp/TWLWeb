@@ -14,7 +14,7 @@ services:
       - key: SESSION_SECRET
         generateValue: true
       - key: DISCORD_CLIENT_ID
-        value: "1566252502419247164"
+        value: "1572169968911515720"
       - key: DISCORD_CLIENT_SECRET
         sync: false
       - key: DISCORD_BOT_TOKEN
