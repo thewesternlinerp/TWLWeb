@@ -6,6 +6,8 @@ const signIn = element('sign-in');
 const signOut = element('sign-out');
 const sessionLabel = element('session-label');
 const roleSearch = element('role-search');
+const menuToggle = element('portal-menu-toggle');
+const portalMenu = element('portal-menu');
 const navigation = [...document.querySelectorAll('[data-view]')];
 const departmentBadges = [...document.querySelectorAll('[data-department-role]')];
 const supportLink = element('overview-support');
@@ -18,7 +20,12 @@ let fivemRequest;
 let managementRoles = [];
 let activeRoleDepartment = '';
 let activeRoleGroup = '';
-const communityViews = new Set(['applications','tickets','announcements']);
+const emptyFeeds = {
+  applications: 'No recent applications.',
+  tickets: 'No recent support tickets.',
+  announcements: 'No announcements have been posted yet.'
+};
+const communityViews = new Set(Object.keys(emptyFeeds));
 const feedRequests = new Map();
 
 function failMessage(code) {
@@ -29,11 +36,18 @@ function failMessage(code) {
     unavailable: 'Discord is temporarily unavailable. Try again in a moment.',
     pending: 'Complete the Discord membership screening, then try again.'
   };
-  return descriptions[code] || 'Use your Discord account to sign in.';
+  return descriptions[code] || 'Use the account you use in The Western Line Discord server.';
 }
 
 async function request(path, options) {
-  const response = await fetch(path, { cache: 'no-store', ...options });
+  let response;
+  try {
+    response = await fetch(path, { cache: 'no-store', ...options });
+  } catch (error) {
+    if (error.name === 'TimeoutError') throw new Error('The portal took too long to respond. Try again.');
+    if (error instanceof TypeError) throw new Error('Could not reach the portal. Check your connection and try again.');
+    throw error;
+  }
   const data = await response.json().catch(() => null);
   if (!response.ok || !data) {
     const error = new Error(data?.error || 'The portal could not complete the request. Try again in a moment.');
@@ -46,6 +60,20 @@ async function request(path, options) {
 
 function post(path, data = {}) {
   return request(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+}
+
+function setMenuOpen(open) {
+  menuToggle.setAttribute('aria-expanded', String(open));
+  if (open) portalMenu.removeAttribute('data-collapsed');
+  else portalMenu.setAttribute('data-collapsed', '');
+}
+
+function setViewAccess(available) {
+  for (const link of navigation) link.hidden = !available.has(link.dataset.view);
+  for (const view of ['profile','fivem','applications','role-management']) {
+    element(`overview-${view}`).hidden = !available.has(view);
+  }
+  element('overview-discord').hidden = available.has('profile');
 }
 
 function showView(requested = location.hash.slice(1), moveFocus = false) {
@@ -101,7 +129,9 @@ function selectRoleGroup(groupId, preferredRole) {
   }
   const roles = managementRoles.filter(role => role.groupId === groupId);
   const select = element('manageable-roles');
-  select.replaceChildren(...roles.map(role => new Option(role.name, role.id)));
+  const placeholder = new Option('Choose a role', '', true, true);
+  placeholder.disabled = true;
+  select.replaceChildren(placeholder, ...roles.map(role => new Option(role.name, role.id)));
   if (roles.some(role => role.id === preferredRole)) select.value = preferredRole;
   element('role-form').hidden = roles.length === 0;
   element('role-group-empty').hidden = !groupId || roles.length > 0;
@@ -165,14 +195,14 @@ function populate(member) {
   }
   if (announcementsEnabled) available.add('announcements');
   if (roleDepartments?.length) available.add('role-management');
-  for (const link of navigation) link.hidden = !available.has(link.dataset.view);
+  setViewAccess(available);
   element('guest-sign-in').hidden = true;
   element('overview-account').hidden = false;
   signOut.hidden = false;
   showView();
 }
 
-function showSignedOut(message) {
+function showSignedOut(message, reason) {
   sessionVersion += 1;
   memberId = '';
   memberRoles = [];
@@ -196,12 +226,15 @@ function showSignedOut(message) {
   }
   element('welcome-title').textContent = 'The Western Line';
   element('welcome-subtitle').textContent = 'Connect to FiveM, get support and sign in to see your Discord roles.';
-  for (const link of navigation) link.hidden = link.dataset.view !== 'overview';
+  setViewAccess(new Set(['overview']));
   element('guest-sign-in').hidden = false;
   element('overview-account').hidden = true;
   sessionLabel.textContent = 'Guest';
   signOut.hidden = true;
   status.textContent = message;
+  const joinLink = element('sign-in-join');
+  joinLink.hidden = !['not_member','pending'].includes(reason);
+  joinLink.textContent = reason === 'pending' ? 'Open Discord to finish joining' : 'Join The Western Line Discord';
   showView();
 }
 
@@ -215,6 +248,7 @@ async function initialise() {
   }
   if (!api.configured) {
     status.textContent = 'Discord sign-in is temporarily unavailable.';
+    signIn.hidden = true;
     return;
   }
   signIn.href = 'auth/discord';
@@ -227,7 +261,7 @@ async function initialise() {
   try {
     populate(await request('api/me', { signal: AbortSignal.timeout(24000) }));
   } catch (error) {
-    showSignedOut(auth ? failMessage(auth) : error.status === 401 ? failMessage() : error.message);
+    showSignedOut(auth ? failMessage(auth) : error.status === 401 ? failMessage() : error.message, auth || error.code);
   }
 }
 
@@ -239,7 +273,7 @@ async function handleAction(control, feedback, action) {
     await action();
   } catch (error) {
     if (error.status === 401 || error.code === 'not_member' || error.code === 'pending') {
-      showSignedOut(error.message);
+      showSignedOut(error.message, error.code);
     } else {
       feedback.textContent = error.message;
     }
@@ -256,9 +290,10 @@ function textNode(tag, text, className) {
   return node;
 }
 
-function displayDate(value) {
+function displayDate(value, includeTime = false) {
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString('en-GB', {dateStyle:'medium'});
+  const format = includeTime ? {dateStyle:'medium',timeStyle:'short'} : {dateStyle:'medium'};
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleString('en-GB', format);
 }
 
 function requestRow(record, statuses, feed, feedback) {
@@ -302,22 +337,26 @@ function announcementRow(post) {
 async function loadFeed(feed) {
   const feedback = element(`${feed}-loading`);
   const list = element(`${feed}-list`);
+  const button = element(`${feed}-refresh`);
   const ticket = Symbol(feed);
   const version = sessionVersion;
   feedRequests.set(feed,ticket);
+  button.disabled = true;
   feedback.textContent = 'Loading…';
   try {
-    const data = await request(`api/${feed}`);
+    const data = await request(`api/${feed}`, {signal:AbortSignal.timeout(24000)});
     if (feedRequests.get(feed) !== ticket || version !== sessionVersion) return;
     const rows = feed === 'announcements' ? data.posts.map(announcementRow)
       : data.records.map(record => requestRow(record,data.statuses,feed,feedback));
     list.replaceChildren(...rows);
-    feedback.textContent = rows.length ? '' : 'Nothing to show yet.';
+    feedback.textContent = rows.length ? '' : emptyFeeds[feed];
   } catch (error) {
     if (feedRequests.get(feed) !== ticket || version !== sessionVersion) return;
     list.replaceChildren();
-    if (error.status === 401 || ['not_member','pending'].includes(error.code)) showSignedOut(error.message);
+    if (error.status === 401 || ['not_member','pending'].includes(error.code)) showSignedOut(error.message, error.code);
     else feedback.textContent = error.message;
+  } finally {
+    if (feedRequests.get(feed) === ticket) button.disabled = false;
   }
 }
 
@@ -336,14 +375,14 @@ async function loadFiveM() {
   try {
     const {configured,connected,lastSyncAt,player} = await request('api/fivem', { signal: AbortSignal.timeout(24000) });
     if (fivemRequest !== ticket || version !== sessionVersion) return;
-    bridgeStatus.textContent = connected ? 'FiveM connected. Last sync ' + displayDate(lastSyncAt) + '.'
-      : lastSyncAt ? 'FiveM has stopped syncing. Last sync ' + displayDate(lastSyncAt) + '.'
+    bridgeStatus.textContent = connected ? 'FiveM connected. Last sync ' + displayDate(lastSyncAt, true) + '.'
+      : lastSyncAt ? 'No recent FiveM sync. Last update ' + displayDate(lastSyncAt, true) + '.'
       : configured ? 'Waiting for a sync from the FiveM server.' : 'The FiveM bridge needs to be configured.';
     if (!player) {
       if (connected) message.textContent = 'Join FiveM with this Discord account to sync your activity.';
       return;
     }
-    message.textContent = player.online ? 'Online in FiveM' : 'Last seen ' + displayDate(player.observedAt);
+    message.textContent = player.online ? 'Online in FiveM' : 'Last seen ' + displayDate(player.observedAt, true);
     const character = {saved:'Saved appearance linked',none:'No saved appearance',unavailable:'Character resource unavailable'};
     element('fivem-character').textContent = character[player.character];
     const minutes = Math.floor(player.playSeconds/60);
@@ -359,16 +398,37 @@ async function loadFiveM() {
     }));
     details.hidden = false;
   } catch (error) {
-    if (fivemRequest === ticket && version === sessionVersion) bridgeStatus.textContent = error.message;
+    if (fivemRequest !== ticket || version !== sessionVersion) return;
+    if (error.status === 401 || ['not_member','pending'].includes(error.code)) showSignedOut(error.message, error.code);
+    else bridgeStatus.textContent = error.message;
   } finally {
     if (fivemRequest === ticket) button.disabled = false;
   }
 }
 
+menuToggle.hidden = false;
+setMenuOpen(false);
+menuToggle.addEventListener('click', () => setMenuOpen(menuToggle.getAttribute('aria-expanded') !== 'true'));
+element('portal-sidebar').addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || menuToggle.getAttribute('aria-expanded') !== 'true') return;
+  setMenuOpen(false);
+  menuToggle.focus();
+});
+for (const link of navigation) {
+  link.addEventListener('click', () => {
+    if (menuToggle.getAttribute('aria-expanded') !== 'true') return;
+    setMenuOpen(false);
+    if (link.dataset.view === currentView) element('main').focus({preventScroll:true});
+  });
+}
 window.addEventListener('hashchange', () => {
+  setMenuOpen(false);
   if (location.hash !== '#main') showView(location.hash.slice(1), true);
 });
 roleSearch.addEventListener('input', renderRoles);
+for (const feed of communityViews) {
+  element(`${feed}-refresh`).addEventListener('click', () => loadFeed(feed));
+}
 element('fivem-refresh').addEventListener('click', loadFiveM);
 element('sync').addEventListener('click', event => {
   handleAction(event.currentTarget, element('sync-feedback'), async () => {
@@ -404,7 +464,7 @@ for (const [formId,feedbackId,feed] of [
     const form = event.currentTarget;
     const data = Object.fromEntries(new FormData(form));
     const feedback = element(feedbackId);
-    handleAction(event.submitter, feedback, async () => {
+    handleAction(event.submitter || form.querySelector('button[type="submit"]'), feedback, async () => {
       const result = await post(`api/${feed}`,data);
       form.reset();
       feedback.textContent = result.message;
@@ -412,11 +472,20 @@ for (const [formId,feedbackId,feed] of [
     });
   });
 }
+const roleMember = element('role-member');
+roleMember.addEventListener('paste', event => {
+  const text = event.clipboardData?.getData('text/plain').trim() || '';
+  const id = text.match(/^(?:<@!?([0-9]{17,20})>|https:\/\/(?:www\.)?discord\.com\/users\/([0-9]{17,20})\/?|([0-9]{17,20}))$/i);
+  if (!id) return;
+  event.preventDefault();
+  roleMember.value = id[1] || id[2] || id[3];
+});
 element('role-form').addEventListener('submit', event => {
   event.preventDefault();
-  const data = Object.fromEntries(new FormData(event.currentTarget));
+  const form = event.currentTarget;
+  const data = Object.fromEntries(new FormData(form));
   const feedback = element('role-feedback');
-  handleAction(event.submitter, feedback, async () => {
+  handleAction(event.submitter || form.querySelector('button[type="submit"]'), feedback, async () => {
     const result = await post('api/roles', data);
     feedback.textContent = result.message;
   });

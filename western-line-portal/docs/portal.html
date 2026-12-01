@@ -7,33 +7,38 @@
   <title>Member portal | The Western Line</title>
   <link rel="icon" href="media/roundel.png">
   <link rel="stylesheet" href="style.css?v=3">
-  <link rel="stylesheet" href="portal.css?v=7">
-  <script type="module" src="portal.js?v=8"></script>
+  <link rel="stylesheet" href="portal.css?v=8">
+  <script type="module" src="portal.js?v=9"></script>
 </head>
 <body class="portal-dashboard">
   <a href="#main" class="skip">Skip to content</a>
   <div class="dashboard-shell">
-    <aside class="dashboard-sidebar">
-      <a class="dashboard-brand" href="./">
-        <img src="media/roundel.png" width="38" height="38" alt="">
-        <span>The Western Line<small>Member portal</small></span>
-      </a>
-      <nav class="dashboard-nav" aria-label="Portal">
-        <a href="#overview" data-view="overview" aria-current="page">Overview</a>
-        <a href="#profile" data-view="profile" hidden>My profile</a>
-        <a href="#fivem" data-view="fivem" hidden>FiveM activity</a>
-        <a href="#applications" data-view="applications" hidden>Applications</a>
-        <a href="#tickets" data-view="tickets" hidden>Support tickets</a>
-        <a href="#announcements" data-view="announcements" hidden>Announcements</a>
-        <a href="#role-management" data-view="role-management" hidden>Manage roles</a>
-      </nav>
-      <nav class="dashboard-community" aria-label="Community">
-        <a href="https://discord.gg/nWnRWxgh8j">Discord</a>
-        <a href="./#join">How to join</a>
-        <a href="./#support">Support the server</a>
-        <a href="./">Public website</a>
-      </nav>
-      <a class="dashboard-privacy" href="privacy.html">Privacy</a>
+    <aside class="dashboard-sidebar" id="portal-sidebar">
+      <div class="dashboard-brand-row">
+        <a class="dashboard-brand" href="./">
+          <img src="media/roundel.png" width="38" height="38" alt="">
+          <span>The Western Line<small>Member portal</small></span>
+        </a>
+        <button class="dashboard-button dashboard-button-quiet dashboard-menu-toggle" id="portal-menu-toggle" type="button" aria-expanded="false" aria-controls="portal-menu" hidden>Menu</button>
+      </div>
+      <div class="dashboard-navigation" id="portal-menu">
+        <nav class="dashboard-nav" aria-label="Portal">
+          <a href="#overview" data-view="overview" aria-current="page">Overview</a>
+          <a href="#profile" data-view="profile" hidden>My profile</a>
+          <a href="#fivem" data-view="fivem" hidden>FiveM activity</a>
+          <a href="#applications" data-view="applications" hidden>Applications</a>
+          <a href="#tickets" data-view="tickets" hidden>Support tickets</a>
+          <a href="#announcements" data-view="announcements" hidden>Announcements</a>
+          <a href="#role-management" data-view="role-management" hidden>Manage roles</a>
+        </nav>
+        <nav class="dashboard-community" aria-label="Community">
+          <a href="https://discord.gg/nWnRWxgh8j">Discord</a>
+          <a href="./#join">How to join</a>
+          <a href="./#support">Support the server</a>
+          <a href="./">Public website</a>
+        </nav>
+        <a class="dashboard-privacy" href="privacy.html">Privacy</a>
+      </div>
     </aside>
 
     <div class="dashboard-workspace">
@@ -57,11 +62,46 @@
 
           <section class="dashboard-sign-in" id="guest-sign-in" aria-labelledby="sign-in-title">
             <div>
-              <h2 id="sign-in-title">Sign in to your account</h2>
-              <p id="portal-status" role="status">Use your Discord account to sign in.</p>
+              <h2 id="sign-in-title">Sign in with Discord</h2>
+              <p id="portal-status" role="status">Use the account you use in The Western Line Discord server.</p>
+              <a class="dashboard-inline-link" id="sign-in-join" href="https://discord.gg/nWnRWxgh8j" hidden>Join The Western Line Discord</a>
               <noscript><p>Enable JavaScript to view your portal dashboard after signing in.</p></noscript>
             </div>
             <a id="sign-in" class="dashboard-button dashboard-button-primary" href="https://twl-member-portal.onrender.com/auth/discord" aria-describedby="portal-status">Continue with Discord</a>
+          </section>
+
+          <section class="dashboard-quick-start" aria-labelledby="quick-links-title">
+            <h2 id="quick-links-title">Quick actions</h2>
+            <div class="dashboard-action-grid">
+              <a class="dashboard-action-card" href="https://cfx.re/join/vqqgxbx">
+                <h3>Connect to FiveM</h3>
+                <p>Launch The Western Line in FiveM.</p>
+              </a>
+              <a class="dashboard-action-card" id="overview-discord" href="https://discord.gg/nWnRWxgh8j">
+                <h3>Join Discord</h3>
+                <p>Find the rules, news and community chat.</p>
+              </a>
+              <a class="dashboard-action-card" id="overview-profile" href="#profile" hidden>
+                <h3>My Discord roles</h3>
+                <p>Find a role or refresh your profile.</p>
+              </a>
+              <a class="dashboard-action-card" id="overview-fivem" href="#fivem" hidden>
+                <h3>My FiveM activity</h3>
+                <p>Check playtime, character and CAD.</p>
+              </a>
+              <a class="dashboard-action-card" id="overview-applications" href="#applications" hidden>
+                <h3>Applications</h3>
+                <p>Apply to a department or check an application.</p>
+              </a>
+              <a class="dashboard-action-card" id="overview-support" href="https://discord.com/channels/1566132871163412581/1570764465304117248">
+                <h3>Get support</h3>
+                <p>Open a ticket with the Western Line team.</p>
+              </a>
+              <a class="dashboard-action-card" id="overview-role-management" href="#role-management" hidden>
+                <h3>Manage roles</h3>
+                <p>Find qualifications by department and division.</p>
+              </a>
+            </div>
           </section>
 
           <section class="dashboard-departments" aria-labelledby="departments-title">
@@ -105,23 +145,6 @@
             </dl>
           </section>
 
-          <section class="dashboard-quick-start" aria-labelledby="quick-links-title">
-            <h2 id="quick-links-title">Quick links</h2>
-            <div class="dashboard-action-grid">
-              <a class="dashboard-action-card" href="https://cfx.re/join/vqqgxbx">
-                <h3>Connect to FiveM</h3>
-                <p>Launch The Western Line in FiveM.</p>
-              </a>
-              <a class="dashboard-action-card" href="https://discord.gg/nWnRWxgh8j">
-                <h3>Join Discord</h3>
-                <p>Find the rules, news and community chat.</p>
-              </a>
-              <a class="dashboard-action-card" id="overview-support" href="https://discord.com/channels/1566132871163412581/1570764465304117248">
-                <h3>Get support</h3>
-                <p>Open a ticket with the Western Line team.</p>
-              </a>
-            </div>
-          </section>
         </section>
 
         <section id="profile" class="dashboard-view" aria-labelledby="profile-title" hidden>
@@ -188,13 +211,17 @@
               <p>Your application goes to the review team in Discord.</p>
               <form id="application-form">
                 <label>Department<select name="department" required><option value="">Select a department</option><option value="MET">Metropolitan Police Service</option><option value="LAS">London Ambulance Service</option><option value="LFB">London Fire Brigade</option></select></label>
-                <label>Why would you like to join?<textarea name="message" required minlength="30" maxlength="1000" rows="5" placeholder="Tell us what interests you and any roleplay experience you have."></textarea></label>
+                <label>Why would you like to join?<textarea name="message" aria-describedby="application-hint" required minlength="30" maxlength="1000" rows="5" placeholder="Tell us what interests you and any roleplay experience you have."></textarea></label>
+                <p class="dashboard-hint" id="application-hint">Write 30 to 1,000 characters.</p>
                 <button class="dashboard-button dashboard-button-primary" type="submit">Send application</button>
                 <p class="dashboard-feedback" role="status" id="application-feedback"></p>
               </form>
             </div>
             <section class="dashboard-panel" aria-labelledby="applications-list-title">
-              <h2 id="applications-list-title">Recent applications</h2>
+              <header class="dashboard-list-header">
+                <h2 id="applications-list-title">Recent applications</h2>
+                <button class="dashboard-button dashboard-button-quiet" type="button" id="applications-refresh">Refresh</button>
+              </header>
               <p id="applications-loading" role="status"></p>
               <ul class="request-list" id="applications-list"></ul>
             </section>
@@ -209,14 +236,18 @@
               <p>Send a private request to the Western Line review team.</p>
               <form id="ticket-form">
                 <label>Subject<input name="subject" type="text" required minlength="5" maxlength="90"></label>
-                <label>How can we help?<textarea name="message" required minlength="30" maxlength="1000" rows="5"></textarea></label>
+                <label>How can we help?<textarea name="message" aria-describedby="ticket-hint" required minlength="30" maxlength="1000" rows="5"></textarea></label>
+                <p class="dashboard-hint" id="ticket-hint">Write 30 to 1,000 characters.</p>
                 <button class="dashboard-button dashboard-button-primary" type="submit">Open ticket</button>
                 <p class="dashboard-feedback" role="status" id="ticket-feedback"></p>
               </form>
               <a class="dashboard-button dashboard-button-quiet" href="https://discord.com/channels/1566132871163412581/1570764465304117248">Support in Discord</a>
             </div>
             <section class="dashboard-panel" aria-labelledby="tickets-list-title">
-              <h2 id="tickets-list-title">Recent tickets</h2>
+              <header class="dashboard-list-header">
+                <h2 id="tickets-list-title">Recent tickets</h2>
+                <button class="dashboard-button dashboard-button-quiet" type="button" id="tickets-refresh">Refresh</button>
+              </header>
               <p id="tickets-loading" role="status"></p>
               <ul class="request-list" id="tickets-list"></ul>
             </section>
@@ -226,6 +257,10 @@
         <section id="announcements" class="dashboard-view" aria-labelledby="announcements-title" hidden>
           <h1 id="announcements-title">Announcements</h1>
           <div class="dashboard-panel dashboard-announcements">
+            <div class="dashboard-list-header">
+              <a class="dashboard-inline-link" href="https://discord.com/channels/1566132871163412581/1566162992872161421">View in Discord</a>
+              <button class="dashboard-button dashboard-button-quiet" type="button" id="announcements-refresh">Refresh</button>
+            </div>
             <p id="announcements-loading" role="status"></p>
             <ul class="request-list" id="announcements-list"></ul>
           </div>
@@ -242,11 +277,12 @@
               <h3>Division or category</h3>
               <div id="role-divisions" class="role-choices" role="group" aria-label="Division or category"></div>
             </div>
-            <p id="role-group-empty" role="status" hidden>No roles are approved for portal changes in this category yet.</p>
+            <p id="role-group-empty" role="status" hidden>No roles can be updated in this category yet. Choose another category.</p>
             <form id="role-form" hidden>
               <label>Role<select name="roleId" id="manageable-roles" required></select></label>
-              <label>Member’s Discord user ID<input name="userId" type="text" inputmode="numeric" required pattern="[0-9]{17,20}" maxlength="20" autocomplete="off"></label>
-              <label>Action<select name="action"><option value="add">Add role</option><option value="remove">Remove role</option></select></label>
+              <label>Member’s Discord user ID<input id="role-member" name="userId" type="text" inputmode="numeric" required pattern="[0-9]{17,20}" maxlength="20" autocomplete="off" aria-describedby="role-member-hint"></label>
+              <p class="dashboard-hint" id="role-member-hint">Paste a user ID or a Discord profile link. <a href="https://support.discord.com/hc/en-us/articles/206346498-Where-can-I-find-my-User-Server-Message-ID">How to copy a user ID</a></p>
+              <label>Action<select name="action" required><option value="">Choose an action</option><option value="add">Add role</option><option value="remove">Remove role</option></select></label>
               <button class="dashboard-button dashboard-button-primary" type="submit">Update role</button>
             </form>
             <p class="dashboard-feedback" role="status" id="role-feedback"></p>
