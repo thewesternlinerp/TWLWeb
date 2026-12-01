@@ -8,6 +8,9 @@ const signOut = element('sign-out');
 const sessionLabel = element('session-label');
 const roleSearch = element('role-search');
 const navigation = [...document.querySelectorAll('[data-view]')];
+const departmentBadges = [...document.querySelectorAll('[data-department-role]')];
+const supportLink = element('overview-support');
+const discordSupportHref = supportLink.getAttribute('href');
 let currentView = 'overview';
 let memberRoles = [];
 let sessionVersion = 0;
@@ -84,15 +87,22 @@ function populate(member) {
   memberId = user.id;
   memberRoles = roles;
   renderRoles();
-  for (const badge of document.querySelectorAll('[data-department-role]')) {
-    badge.hidden = !roles.some(role => role.id === badge.dataset.departmentRole);
+  const roleIds = new Set(roles.map(role => role.id));
+  let joinedDepartments = 0;
+  for (const badge of departmentBadges) {
+    const joined = roleIds.has(badge.dataset.departmentRole);
+    badge.hidden = !joined;
+    joinedDepartments += Number(joined);
   }
+  element('overview-role-total').textContent = String(roles.length);
+  element('overview-department-total').textContent = String(joinedDepartments);
+  supportLink.setAttribute('href', applicationsEnabled ? '#tickets' : discordSupportHref);
 
   element('member-name').textContent = user.displayName;
   element('member-handle').textContent = user.username;
   element('avatar').src = user.avatarUrl || 'media/roundel.png';
   element('welcome-title').textContent = `Welcome, ${user.displayName}`;
-  element('welcome-subtitle').textContent = 'Check your profile, browse departments and join the server.';
+  element('welcome-subtitle').textContent = 'Check your roles, explore departments or jump into FiveM.';
   sessionLabel.textContent = user.displayName;
 
   const roleSelect = element('manageable-roles');
@@ -127,13 +137,16 @@ function showSignedOut(message) {
   element('fivem-details').hidden = true;
   element('fivem-cad-list').replaceChildren();
   element('fivem-status').textContent = '';
-  for (const badge of document.querySelectorAll('[data-department-role]')) badge.hidden = true;
+  for (const badge of departmentBadges) badge.hidden = true;
+  element('overview-role-total').textContent = '';
+  element('overview-department-total').textContent = '';
+  supportLink.setAttribute('href', discordSupportHref);
   for (const feed of communityViews) {
     element(`${feed}-list`).replaceChildren();
     element(`${feed}-loading`).textContent = '';
   }
-  element('welcome-title').textContent = 'Member portal';
-  element('welcome-subtitle').textContent = 'Your account and departments for London FiveM roleplay.';
+  element('welcome-title').textContent = 'The Western Line';
+  element('welcome-subtitle').textContent = 'Connect to FiveM, get support and sign in to see your Discord roles.';
   for (const link of navigation) link.hidden = link.dataset.view !== 'overview';
   element('guest-sign-in').hidden = false;
   element('overview-account').hidden = true;

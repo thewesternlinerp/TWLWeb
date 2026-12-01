@@ -15,3 +15,9 @@ dialog{border:1px solid #ffffff45;border-radius:12px;background:#111a29;color:wh
 .footer-links{display:flex;flex-wrap:wrap;gap:.6rem 1rem}
 .footer-links a{color:#c5cfdb;font-size:.88rem;text-underline-offset:.2em}
 .footer-links a:hover{color:#fff}
+.support-band{background:#f0e8d6}
+.support-inner{display:flex;align-items:center;justify-content:space-between;gap:1.2rem 2rem;flex-wrap:wrap}
+.support-inner h2{margin:0;font-size:clamp(2rem,4.5vw,3.65rem);letter-spacing:-.045em}
+.support-inner p{margin:.7rem 0 0;color:#524a3d}
+.button-support{background:#101723;color:#fff}
+.button-support:hover{background:#273346}

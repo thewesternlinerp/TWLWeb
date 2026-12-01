@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#10141e">
+  <meta name="theme-color" content="#141518">
   <title>Member portal | The Western Line</title>
   <link rel="icon" href="media/roundel.png">
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="portal.css?v=4">
-  <script type="module" src="portal.js?v=4"></script>
+  <link rel="stylesheet" href="portal.css?v=5">
+  <script type="module" src="portal.js?v=5"></script>
 </head>
 <body class="portal-dashboard">
   <a href="#main" class="skip">Skip to content</a>
@@ -30,6 +30,7 @@
       <nav class="dashboard-community" aria-label="Community">
         <a href="https://discord.gg/nWnRWxgh8j">Discord</a>
         <a href="./#join">How to join</a>
+        <a href="./#support">Support the server</a>
         <a href="./">Public website</a>
       </nav>
       <a class="dashboard-privacy" href="privacy.html">Privacy</a>
@@ -47,10 +48,10 @@
       <main id="main" class="dashboard-main" tabindex="-1">
         <section id="overview" aria-labelledby="welcome-title">
           <div class="dashboard-hero">
+            <img class="dashboard-hero-mark" src="media/roundel.png" width="80" height="80" alt="">
             <div class="dashboard-hero-copy">
-              <p class="dashboard-kicker">The Western Line</p>
-              <h1 id="welcome-title">Member portal</h1>
-              <p id="welcome-subtitle">Your account and departments for London FiveM roleplay.</p>
+              <h1 id="welcome-title">The Western Line</h1>
+              <p id="welcome-subtitle">Connect to FiveM, get support and sign in to see your Discord roles.</p>
             </div>
           </div>
 
@@ -94,21 +95,34 @@
             </div>
           </section>
 
-          <div class="dashboard-overview-grid">
-            <section class="dashboard-panel" id="overview-account" aria-labelledby="overview-account-title" hidden>
+          <section class="dashboard-panel overview-account" id="overview-account" aria-labelledby="overview-account-title" hidden>
+            <div>
               <h2 id="overview-account-title">Your account</h2>
-              <p>View your Discord profile and roles in The Western Line.</p>
-              <a class="dashboard-button dashboard-button-quiet" href="#profile">Open my profile</a>
-            </section>
-            <section class="dashboard-panel" aria-labelledby="quick-links-title">
-              <h2 id="quick-links-title">Quick links</h2>
-              <div class="dashboard-links">
-                <a class="dashboard-button dashboard-button-quiet" href="https://discord.gg/nWnRWxgh8j">Open Discord</a>
-                <a class="dashboard-button dashboard-button-quiet" href="https://cfx.re/join/vqqgxbx">Connect to FiveM</a>
-                <a class="dashboard-button dashboard-button-quiet" href="./#join">Joining guide</a>
-              </div>
-            </section>
-          </div>
+              <a class="dashboard-inline-link" href="#profile">View profile</a>
+            </div>
+            <dl class="overview-metrics">
+              <div><dt>Discord roles</dt><dd id="overview-role-total"></dd></div>
+              <div><dt>Departments joined</dt><dd id="overview-department-total"></dd></div>
+            </dl>
+          </section>
+
+          <section class="dashboard-quick-start" aria-labelledby="quick-links-title">
+            <h2 id="quick-links-title">Quick links</h2>
+            <div class="dashboard-action-grid">
+              <a class="dashboard-action-card" href="https://cfx.re/join/vqqgxbx">
+                <h3>Connect to FiveM</h3>
+                <p>Launch The Western Line in FiveM.</p>
+              </a>
+              <a class="dashboard-action-card" href="https://discord.gg/nWnRWxgh8j">
+                <h3>Join Discord</h3>
+                <p>Find the rules, news and community chat.</p>
+              </a>
+              <a class="dashboard-action-card" id="overview-support" href="https://discord.com/channels/1566132871163412581/1570764465304117248">
+                <h3>Get support</h3>
+                <p>Open a ticket with the Western Line team.</p>
+              </a>
+            </div>
+          </section>
         </section>
 
         <section id="profile" class="dashboard-view" aria-labelledby="profile-title" hidden>
