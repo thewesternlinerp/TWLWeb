@@ -8,7 +8,7 @@
   <link rel="icon" href="media/roundel.png">
   <link rel="stylesheet" href="style.css?v=3">
   <link rel="stylesheet" href="portal.css?v=8">
-  <script type="module" src="portal.js?v=9"></script>
+  <script type="module" src="portal.js?v=10"></script>
 </head>
 <body class="portal-dashboard">
   <a href="#main" class="skip">Skip to content</a>
@@ -201,6 +201,18 @@
               <ul class="request-list" id="fivem-cad-list"></ul>
             </section>
           </div>
+          <section class="dashboard-panel dashboard-quick-start" aria-labelledby="fleet-access-title">
+            <div class="dashboard-list-header">
+              <h2 id="fleet-access-title">Fleet access</h2>
+              <button type="button" class="dashboard-button dashboard-button-quiet" id="fleet-refresh">Refresh fleet</button>
+            </div>
+            <p id="fleet-status" role="status">Check which vehicles your current in-game roles and duty status allow.</p>
+            <label class="dashboard-search" id="fleet-search-label" hidden>
+              <span class="visually-hidden">Search by vehicle or category</span>
+              <input id="fleet-search" type="search" placeholder="Search vehicles or categories">
+            </label>
+            <ul class="request-list" id="fleet-rows"></ul>
+          </section>
         </section>
 
         <section id="applications" class="dashboard-view" aria-labelledby="applications-title" hidden>

@@ -44,13 +44,13 @@ function setCookie(response, config, name, value, seconds) {
   response.setHeader('Set-Cookie', [...existing, `${name}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${seconds}${secure}`]);
 }
 
-async function readJson(request) {
+async function readJson(request, maxBytes = 8192) {
   if (request.headers['content-type']?.split(';')[0] !== 'application/json') throw new HttpError(415, 'Expected JSON.');
   const chunks = [];
   let size = 0;
   for await (const chunk of request) {
     size += chunk.length;
-    if (size > 8192) throw new HttpError(413, 'This request is too large.');
+    if (size > maxBytes) throw new HttpError(413, 'This request is too large.');
     chunks.push(chunk);
   }
   try {
@@ -235,6 +235,14 @@ export function createHandler(config, fetchDiscord = fetch) {
       if (request.method === 'POST' && pathname === '/api/fivem/sync') {
         fivem.verify(request.headers.authorization);
         return reply(response,200,fivem.accept(await readJson(request)));
+      }
+      if (request.method === 'GET' && pathname === '/api/fivem/fleet') {
+        const auth = await authenticate(request);
+        return reply(response,200,fivem.fleet(auth.id));
+      }
+      if (request.method === 'POST' && pathname === '/api/fivem/fleet') {
+        fivem.verify(request.headers.authorization);
+        return reply(response,200,fivem.acceptFleet(await readJson(request,524288)));
       }
       if (request.method === 'GET' && pathname === '/api/announcements') {
         return reply(response,200,await community.announcements(await authenticate(request)));

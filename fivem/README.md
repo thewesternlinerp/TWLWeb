@@ -21,3 +21,9 @@ ensure twl_portal_bridge
 - The bridge reads the existing `westerns_characters:GetCharacter` server export. That resource stores the character’s appearance. The bridge sends the saved-appearance status and leaves the appearance and platform identifiers on the FiveM server.
 - For the **twl_multi 1.2.5** CAD layout, append the contents of `twl_multi-cad-export.lua` to the end of the existing `twl_multi/server/main.lua` file. The export uses the resource’s current duty and incident permissions. It sends assigned incident numbers, statuses and priorities only for the player’s own unit. Confirm the installed CAD resource and its version before applying the block.
 - If the player has no Discord identifier or the resources are unavailable, the portal reports that status. It does not estimate old playtime.
+
+## Fleet access
+
+For the supplied `twl_garage` 1.10.0, append `twl_garage-portal-export.lua` once to the end of `twl_garage/server.lua`. Install the updated `twl_portal_bridge/server.lua` after the portal backend supports `/api/fivem/fleet`. Reload the two FiveM resources when the garage is clear, then join under the same Discord account. Open **FiveM activity → Fleet access** and refresh after the next two-minute sync. Try the same vehicle on and off duty.
+
+The garage reports permission eligibility and its first denial reason. Bay proximity, occupancy and sign-out limits are checked at spawn time. Results are available to the linked member while their online snapshot is fresh.

@@ -35,6 +35,7 @@ function cleanPlayer(player, now) {
 
 export function createFiveMBridge(secret, HttpError) {
   const snapshots = new Map();
+  const fleets = new Map();
   const expected = secret ? hash('Bearer ' + secret) : null;
   let lastSyncAt = null;
 
@@ -85,5 +86,33 @@ export function createFiveMBridge(secret, HttpError) {
     }};
   }
 
-  return { verify, accept, profile };
+  function acceptFleet({discordId, observedAt, rows, limited}) {
+    const now = Date.now();
+    if (!isSnowflake(discordId) || !validTimestamp(observedAt, now + 60000) || observedAt < now - activityMs
+      || typeof limited !== 'boolean' || !Array.isArray(rows) || rows.length > 1024) {
+      throw new HttpError(400, 'Invalid FiveM fleet snapshot.');
+    }
+    const clean = rows.map(row => {
+      if (!row || typeof row.name !== 'string' || typeof row.category !== 'string' || typeof row.allowed !== 'boolean') {
+        throw new HttpError(400, 'Invalid FiveM fleet entry.');
+      }
+      return {name:row.name.slice(0,150), category:row.category.slice(0,100), allowed:row.allowed,
+        reason:row.allowed ? '' : String(row.reason || 'Access denied by the garage').slice(0,200)};
+    });
+    for (const [id, item] of fleets) if (now - item.observedAt > activityMs) fleets.delete(id);
+    if (observedAt >= (fleets.get(discordId)?.observedAt || 0)) {
+      fleets.delete(discordId);
+      fleets.set(discordId, {observedAt, rows:clean, limited});
+    }
+    while (fleets.size > 128) fleets.delete(fleets.keys().next().value);
+    return {accepted:clean.length};
+  }
+
+  function fleet(discordId) {
+    const online = profile(discordId).player?.online === true;
+    const data = fleets.get(discordId);
+    return {online, snapshot:online && data && Date.now() - data.observedAt < activityMs ? data : null};
+  }
+
+  return { verify, accept, profile, fleet, acceptFleet };
 }

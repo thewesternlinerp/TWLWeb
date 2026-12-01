@@ -252,12 +252,24 @@ test('Discord authentication, division qualifications, community reviews and Fiv
   const activity = await (await get('/api/fivem',memberSession)).json();
   assert.equal(activity.player.playSeconds,60);
   assert.deepEqual(activity.player.incidents,[{id:1,status:'Assigned',priority:'Emergency'}]);
+  const fleetPayload = {discordId:member,observedAt,limited:false,rows:[
+    {name:'Response car',category:'Police',allowed:false,reason:'Go on duty first',spawnCode:'private'}
+  ]};
+  const pushFleet = token => fetch(base + '/api/fivem/fleet', {
+    method:'POST',headers:{Authorization:'Bearer ' + token,'Content-Type':'application/json'},body:JSON.stringify(fleetPayload)
+  });
+  assert.equal((await pushFleet('wrong')).status,401);
+  assert.equal((await pushFleet(bridge)).status,200);
+  assert.deepEqual((await (await get('/api/fivem/fleet',memberSession)).json()).snapshot.rows,
+    [{name:'Response car',category:'Police',allowed:false,reason:'Go on duty first'}]);
+  assert.equal((await (await get('/api/fivem/fleet?id=' + member,leaderSession)).json()).snapshot,null);
   assert.equal((await (await get(`/api/fivem?id=${member}`,leaderSession)).json()).player,null);
   const offline = {...player, observedAt:observedAt + 1000, online:false, cadAvailable:false, incidents:undefined};
   assert.equal((await sync(bridge,[offline])).status,200);
   assert.equal((await sync(bridge,[player])).status,200);
   const latest = await (await get('/api/fivem',memberSession)).json();
   assert.equal(latest.player.online,false);
+  assert.equal((await (await get('/api/fivem/fleet',memberSession)).json()).snapshot,null);
   assert.deepEqual(latest.player.incidents,[]);
 
   membership.delete(member);

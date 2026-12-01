@@ -17,6 +17,8 @@ let memberRoles = [];
 let sessionVersion = 0;
 let memberId = '';
 let fivemRequest;
+let fleetRequest;
+let fleetRows = [];
 let managementRoles = [];
 let activeRoleDepartment = '';
 let activeRoleGroup = '';
@@ -87,7 +89,10 @@ function showView(requested = location.hash.slice(1), moveFocus = false) {
   }
   element('current-view').textContent = selected.textContent;
   if (communityViews.has(currentView) && previous !== currentView) loadFeed(currentView);
-  if (currentView === 'fivem' && previous !== currentView) loadFiveM();
+  if (currentView === 'fivem' && previous !== currentView) {
+    loadFiveM();
+    loadFleet();
+  }
   if (moveFocus && previous !== currentView) {
     element('main').focus();
     window.scrollTo(0, 0);
@@ -216,6 +221,11 @@ function showSignedOut(message, reason) {
   element('fivem-cad-list').replaceChildren();
   element('fivem-bridge-status').textContent = '';
   element('fivem-status').textContent = '';
+  fleetRows = [];
+  element('fleet-search').value = '';
+  element('fleet-search-label').hidden = true;
+  element('fleet-rows').replaceChildren();
+  element('fleet-status').textContent = '';
   for (const badge of departmentBadges) badge.hidden = true;
   element('overview-role-total').textContent = '';
   element('overview-department-total').textContent = '';
@@ -406,6 +416,51 @@ async function loadFiveM() {
   }
 }
 
+function renderFleet() {
+  const query = element('fleet-search').value.trim().toLowerCase();
+  const matches = fleetRows.filter(row => (row.name + ' ' + row.category).toLowerCase().includes(query));
+  const rows = matches.slice(0,40).map(vehicle => {
+    const row = document.createElement('li');
+    row.append(textNode('h3',vehicle.name),textNode('span',vehicle.allowed ? 'Eligible' : 'Locked','request-status'));
+    row.append(textNode('p',vehicle.category + (vehicle.reason ? ' · ' + vehicle.reason : '')));
+    return row;
+  });
+  if (!matches.length) rows.push(textNode('li','No matching vehicles.'));
+  if (matches.length > 40) rows.push(textNode('li','Showing 40 of ' + matches.length + ' vehicles. Search to narrow the list.'));
+  element('fleet-rows').replaceChildren(...rows);
+}
+
+async function loadFleet() {
+  const button = element('fleet-refresh');
+  const feedback = element('fleet-status');
+  const version = sessionVersion;
+  const ticket = Symbol('fleet');
+  fleetRequest = ticket;
+  button.disabled = true;
+  feedback.textContent = 'Checking the in-game garage…';
+  fleetRows = [];
+  element('fleet-rows').replaceChildren();
+  element('fleet-search-label').hidden = true;
+  try {
+    const {online,snapshot} = await request('api/fivem/fleet', {signal:AbortSignal.timeout(24000)});
+    if (fleetRequest !== ticket || version !== sessionVersion) return;
+    if (!snapshot) {
+      feedback.textContent = online ? 'Waiting for the in-game garage to send your fleet access.'
+        : 'Join FiveM with this Discord account, then refresh after the next sync.';
+      return;
+    }
+    fleetRows = snapshot.rows;
+    feedback.textContent = 'Updated ' + displayDate(snapshot.observedAt,true)
+      + '. Bay and vehicle availability are checked in-game.' + (snapshot.limited ? ' Only part of the fleet was received.' : '');
+    element('fleet-search-label').hidden = false;
+    renderFleet();
+  } catch (error) {
+    if (fleetRequest === ticket && version === sessionVersion) feedback.textContent = error.message;
+  } finally {
+    if (fleetRequest === ticket) button.disabled = false;
+  }
+}
+
 menuToggle.hidden = false;
 setMenuOpen(false);
 menuToggle.addEventListener('click', () => setMenuOpen(menuToggle.getAttribute('aria-expanded') !== 'true'));
@@ -430,6 +485,8 @@ for (const feed of communityViews) {
   element(`${feed}-refresh`).addEventListener('click', () => loadFeed(feed));
 }
 element('fivem-refresh').addEventListener('click', loadFiveM);
+element('fleet-refresh').addEventListener('click', loadFleet);
+element('fleet-search').addEventListener('input', renderFleet);
 element('sync').addEventListener('click', event => {
   handleAction(event.currentTarget, element('sync-feedback'), async () => {
     const version = sessionVersion;

@@ -88,6 +88,25 @@ local function syncPlayers()
         local session = player and begin(player)
         if session then
             batch[#batch + 1] = capture(player, session, true)
+            if GetResourceState('twl_garage') == 'started' then
+                local ok, fleet = pcall(function()
+                    return exports.twl_garage:GetPortalFleetAccess(player)
+                end)
+                if ok and fleet and #fleet.rows > 0 then
+                    PerformHttpRequest(origin .. '/api/fivem/fleet', function(status)
+                        if status ~= 200 and os.time() - lastWarning >= 180 then
+                            lastWarning = os.time()
+                            print(('[twl_portal_bridge] Fleet sync returned HTTP %s.'):format(status))
+                        end
+                    end, 'POST', json.encode({
+                        discordId = session.id, observedAt = latestObservation,
+                        rows = fleet.rows, limited = fleet.limited
+                    }), {
+                        ['Content-Type'] = 'application/json',
+                        ['Authorization'] = 'Bearer ' .. secret
+                    }, {followLocation = false})
+                end
+            end
             if #batch == 6 then
                 send({players = batch})
                 batch, sent = {}, true
