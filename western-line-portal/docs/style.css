@@ -12,3 +12,6 @@ dialog{border:1px solid #ffffff45;border-radius:12px;background:#111a29;color:wh
 .role-heading{margin-top:1.15rem}
 #sign-in-pending:disabled{cursor:not-allowed}
 .team-avatar{display:block;object-fit:cover}
+.footer-links{display:flex;flex-wrap:wrap;gap:.6rem 1rem}
+.footer-links a{color:#c5cfdb;font-size:.88rem;text-underline-offset:.2em}
+.footer-links a:hover{color:#fff}
