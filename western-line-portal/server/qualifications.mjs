@@ -1,3 +1,5 @@
+import serviceRoles from './service-role-ids.mjs';
+
 export const leadershipRoles = new Set([
   '1566156649159335936', // Owner
   '1566282677709967452', // Co-Owner
@@ -88,8 +90,46 @@ const departments = [
   ]},
   {id:'civilian', name:'Civilian', groups:[
     {id:'civilian-service', name:'Community roles', roles:['1566156728893177918']}
-  ]}
+  ]},
+  {id:'btp', name:'BTP', groups:[{id:'btp-service', name:'Service-wide roles', roles:['1572442234832293969']}]},
+  {id:'rnli', name:'RNLI', groups:[{id:'rnli-service', name:'Service-wide roles', roles:['1570254376445018204']}]}
 ];
+
+const serviceLeads = {
+  met:['1566153572687675402','1566153673657163909','1566282678821589113'],
+  las:['1566156216265211914','1577104199223746682','1577093302430474410'],
+  lfb:['1566155679947821166','1566155690320338944','1577109079233532085'],
+  highways:['1577147280333603017','1577147293201735730','1577147302131273944']
+};
+const command = ['1577104226155495504','1577104231658299468','1577109079233532085','1577109088033050717'];
+const globalApplicationRoles = new Set([...command,...Object.values(serviceLeads).flat()]);
+const serviceByRole = new Map(Object.entries(serviceRoles).flatMap(([service,ids]) => ids.map(id => [id,service])));
+const extraDivisionMembers = {
+  dsu:['1566282697356091542','1566282698522361916'], marine:['1566282701185482823','1566282702553096372'],
+  'critical-care':['1572397689046433847','1566282714166857869'], jru:['1572397655970160670','1566282716159283441'],
+  eoc:['1572397622604599306','1566282718243856484'], fru:['1566282725269307395','1566282726842171402'],
+  usar:['1566282728020770908','1566282728905641994'], hazmat:['1566282730033913866','1566282730956791963'],
+  'fire-control':['1566282737810407504','1566282739215372478']
+};
+const applicationNames = {
+  met:'Metropolitan Police Service', las:'London Ambulance Service', lfb:'London Fire Brigade',
+  highways:'Highways', civilian:'Civilian Operations', btp:'British Transport Police (BTP)',
+  rnli:'Royal National Lifeboat Institution (RNLI)'
+};
+const divisionApplicationRanks = {met:metRanks.slice(1),las:lasRanks.slice(1),lfb:lfbRanks.slice(1)};
+export const applicationTargets = departments.flatMap(({id,groups}) => [
+  {id,department:id,name:applicationNames[id]},
+  ...groups.slice(1).map(group => ({id:group.id,department:id,name:group.name,
+    members:group.members || extraDivisionMembers[group.id] || []}))
+]);
+
+export function canManageApplication(auth,target) {
+  const roles = new Set(auth.member.roles);
+  if (auth.leadership || [...roles].some(id => globalApplicationRoles.has(id))) return true;
+  if (target.id === 'hems' && ['1572408508006268928','1576670226278260867'].some(id => roles.has(id))) return true;
+  return target.members?.some(id => roles.has(id))
+    && divisionApplicationRanks[target.department]?.some(id => roles.has(id));
+}
 
 const otherRoles = {id:'other-roles', name:'Other approved roles'};
 const divisions = departments.flatMap(department => department.groups);
@@ -101,19 +141,27 @@ const leadershipRoleGroups = new Map(divisions.flatMap(division =>
 ));
 const protectedRoles = new Set([
   ...leadershipRoles,
+  ...globalApplicationRoles
+]);
+const divisionAuthority = new Set([
   ...divisions.flatMap(division => [...(division.ranks || []), ...(division.members || [])])
 ]);
 
 export function roleAccess(auth, role, leadershipAllowlist) {
   if (protectedRoles.has(role.id)) return null;
   const division = qualificationDivisions.get(role.id);
-  if (auth.leadership) {
+  const service = serviceByRole.get(role.id);
+  const serviceLead = serviceLeads[service]?.some(id => auth.member.roles.includes(id));
+  if (auth.leadership || serviceLead) {
     if (division) return {division};
-    if (leadershipAllowlist.has(role.id)) return {division:leadershipRoleGroups.get(role.id) || otherRoles};
+    if (service) return {division:leadershipRoleGroups.get(role.id) || departments.find(item => item.id === service).groups[0]};
+    if (auth.leadership && leadershipAllowlist.has(role.id) && !divisionAuthority.has(role.id)) {
+      return {division:leadershipRoleGroups.get(role.id) || otherRoles};
+    }
     return null;
   }
   const roles = new Set(auth.member.roles);
-  if (division?.ranks?.some(id => roles.has(id)) && division.members.some(id => roles.has(id))) return {division};
+  if (division?.ranks?.some(id => roles.has(id)) && division.members.some(id => roles.has(id))) return {division,scoped:true};
   return null;
 }
 

@@ -196,7 +196,7 @@ export function createHandler(config, fetchDiscord = fetch) {
       throw new HttpError(403, 'Ask another eligible lead to update your qualifications.');
     }
     const target = await memberById(data.userId);
-    if (!auth.leadership && !access.division.members.some(id => target.roles.includes(id))) {
+    if (access.scoped && !access.division.members.some(id => target.roles.includes(id))) {
       throw new HttpError(403, 'This member does not hold a role in the qualification’s division.');
     }
     const result = await discord(`${guildPath}/members/${data.userId}/roles/${data.roleId}`, {
@@ -250,6 +250,13 @@ export function createHandler(config, fetchDiscord = fetch) {
       if (request.method === 'GET' && pathname === '/api/calendar') {
         return reply(response,200,await community.calendar(await authenticate(request)));
       }
+      if (pathname === '/api/application-options') {
+        if (request.method === 'GET') return reply(response,200,await community.applicationOptions(await authenticate(request)));
+        if (request.method === 'POST') {
+          const data = await jsonInput(request,config);
+          return reply(response,200,await community.updateApplication(await authenticate(request),data));
+        }
+      }
       const requestRoute = pathname.match(/^\/api\/(applications|tickets)(\/review)?$/);
       if (requestRoute) {
         const [,kind,review] = requestRoute;
@@ -258,12 +265,17 @@ export function createHandler(config, fetchDiscord = fetch) {
           const data = await jsonInput(request,config);
           const auth = await authenticate(request);
           const result = review ? await community.review(auth,kind,data) : await community.submit(auth,kind,data);
-          return reply(response,200,result);
+          const requestLabel = kind === 'tickets' ? 'support ticket' : 'application';
+          const action = review ? `Updated ${requestLabel} ${data.id} to ${data.status}.` : `Submitted a ${requestLabel}.`;
+          return reply(response,200,await community.audit(auth,action,result));
         }
       }
       if (request.method === 'POST' && pathname === '/api/roles') {
         const data = await jsonInput(request,config);
-        return reply(response,200,await changeRole(await authenticate(request),data));
+        const auth = await authenticate(request);
+        const result = await changeRole(auth,data);
+        return reply(response,200,await community.audit(auth,
+          `${data.action === 'add' ? 'Added' : 'Removed'} Discord role ${data.roleId} for member ${data.userId}.`,result));
       }
       return reply(response,404,{error:'Page not found.'});
     } catch (error) {

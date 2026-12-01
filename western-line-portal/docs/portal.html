@@ -8,7 +8,7 @@
   <link rel="icon" href="media/roundel.png">
   <link rel="stylesheet" href="style.css?v=3">
   <link rel="stylesheet" href="portal.css?v=10">
-  <script type="module" src="portal.js?v=11"></script>
+  <script type="module" src="portal.js?v=12"></script>
 </head>
 <body class="portal-dashboard">
   <a href="#main" class="skip">Skip to content</a>
@@ -229,8 +229,8 @@
           <div class="dashboard-community-grid">
             <div class="dashboard-panel dashboard-form-panel">
               <h2>Apply to a department</h2>
-              <p>Application links are coming soon.</p>
-              <div class="application-departments">
+              <p id="application-options-status" role="status">Checking application availability…</p>
+              <div class="application-departments" id="application-options">
                 <button type="button" class="application-department department-met" disabled>Metropolitan Police Service</button>
                 <button type="button" class="application-department department-btp" disabled>British Transport Police (BTP)</button>
                 <button type="button" class="application-department department-las" disabled>London Ambulance Service</button>

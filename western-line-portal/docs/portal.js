@@ -22,6 +22,7 @@ let fleetRows = [];
 let managementRoles = [];
 let activeRoleDepartment = '';
 let activeRoleGroup = '';
+let applicationOptionsRequest;
 const emptyFeeds = {
   applications: 'No recent applications.',
   tickets: 'No recent support tickets.',
@@ -89,6 +90,7 @@ function showView(requested = location.hash.slice(1), moveFocus = false) {
   }
   element('current-view').textContent = selected.textContent;
   if (communityViews.has(currentView) && previous !== currentView) loadFeed(currentView);
+  if (currentView === 'applications' && previous !== currentView) loadApplicationOptions();
   if (currentView === 'overview' && previous !== currentView && memberId) loadCalendar();
   if (currentView === 'fivem' && previous !== currentView) {
     loadFiveM();
@@ -231,6 +233,8 @@ function showSignedOut(message, reason) {
   element('fleet-status').textContent = '';
   element('overview-calendar').hidden = true;
   element('calendar-events').replaceChildren();
+  element('application-options').replaceChildren();
+  element('application-options-status').textContent = '';
   for (const badge of departmentBadges) badge.hidden = true;
   element('overview-role-total').textContent = '';
   element('overview-department-total').textContent = '';
@@ -347,6 +351,75 @@ function announcementRow(post) {
   link.href = post.url;
   row.append(link);
   return row;
+}
+
+function applicationOption(option, canEditLinks) {
+  const row = document.createElement('div');
+  const item = textNode(option.open ? 'a' : 'button', option.name + (option.open ? ' · Open' : ' · Closed'),
+    'application-department department-' + option.department.replace('civilian','civ'));
+  if (option.open) item.href = option.url;
+  else {
+    item.type = 'button';
+    item.disabled = true;
+  }
+  row.append(item);
+  if (!option.canManage) return row;
+  const feedback = textNode('p','','dashboard-feedback');
+  feedback.setAttribute('role','status');
+  const controls = document.createElement('div');
+  controls.className = 'request-controls';
+  const toggle = textNode('button',option.open ? 'Close applications' : 'Open applications','dashboard-button dashboard-button-quiet');
+  toggle.type = 'button';
+  toggle.setAttribute('aria-label',toggle.textContent + ' for ' + option.name);
+  toggle.disabled = !option.hasLink;
+  async function save(data) {
+    await post('api/application-options',{id:option.id,...data});
+    await loadApplicationOptions();
+  }
+  toggle.addEventListener('click',() => handleAction(toggle,feedback,() => save({open:!option.open})));
+  controls.append(toggle);
+  row.append(controls);
+  if (canEditLinks) {
+    const form = document.createElement('form');
+    const label = textNode('label','Application link for ' + option.name);
+    const url = document.createElement('input');
+    url.type = 'url';
+    url.required = true;
+    url.maxLength = 1200;
+    url.placeholder = 'https://';
+    label.append(url);
+    const saveLink = textNode('button','Save link','dashboard-button dashboard-button-quiet');
+    saveLink.type = 'submit';
+    form.append(label,saveLink);
+    form.addEventListener('submit',event => {
+      event.preventDefault();
+      handleAction(saveLink,feedback,() => save({open:option.open,url:url.value.trim()}));
+    });
+    const details = document.createElement('details');
+    details.append(textNode('summary',option.hasLink ? 'Replace application link' : 'Add application link'),form);
+    row.append(details);
+  }
+  row.append(feedback);
+  return row;
+}
+
+async function loadApplicationOptions() {
+  const optionsPanel = element('application-options');
+  const status = element('application-options-status');
+  const version = sessionVersion;
+  const ticket = Symbol('application options');
+  applicationOptionsRequest = ticket;
+  optionsPanel.replaceChildren();
+  status.textContent = 'Checking application availability…';
+  try {
+    const {options,canEditLinks} = await request('api/application-options',{signal:AbortSignal.timeout(24000)});
+    if (version !== sessionVersion || applicationOptionsRequest !== ticket) return;
+    optionsPanel.replaceChildren(...options.filter(option => option.id === option.department || option.hasLink || option.canManage)
+      .map(option => applicationOption(option,canEditLinks)));
+    status.textContent = '';
+  } catch (error) {
+    if (version === sessionVersion && applicationOptionsRequest === ticket) status.textContent = error.message;
+  }
 }
 
 async function loadFeed(feed) {
@@ -508,7 +581,10 @@ window.addEventListener('hashchange', () => {
 });
 roleSearch.addEventListener('input', renderRoles);
 for (const feed of communityViews) {
-  element(`${feed}-refresh`).addEventListener('click', () => loadFeed(feed));
+  element(`${feed}-refresh`).addEventListener('click', () => {
+    loadFeed(feed);
+    if (feed === 'applications') loadApplicationOptions();
+  });
 }
 element('fivem-refresh').addEventListener('click', loadFiveM);
 element('fleet-refresh').addEventListener('click', loadFleet);

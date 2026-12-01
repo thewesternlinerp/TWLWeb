@@ -19,8 +19,9 @@ export function readConfig(env) {
     throw new Error('Set DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, DISCORD_BOT_TOKEN and a SESSION_SECRET of at least 32 bytes.');
   }
   const roleIds = (env.MANAGEABLE_ROLE_IDS || '').split(',').map(id => id.trim()).filter(Boolean);
+  const portalLogsChannel = env.PORTAL_LOGS_CHANNEL_ID ?? '1577413751718682714';
   if (roleIds.some(id => !isSnowflake(id) || id === guildId)
-    || [applicationsChannel, announcementsChannel].some(id => id && !isSnowflake(id))) {
+    || [applicationsChannel, announcementsChannel, portalLogsChannel].some(id => id && !isSnowflake(id))) {
     throw new Error('Check your Discord role and channel IDs.');
   }
   if (bridgeSecret && !/^[A-Za-z0-9_-]{32,128}$/.test(bridgeSecret)) {
@@ -28,7 +29,7 @@ export function readConfig(env) {
   }
   return {
     configured, port, origin: origin.origin, secure: !development, clientId, clientSecret, botToken,
-    sessionSecret: sessionSecret || randomBytes(32), roleIds: new Set(roleIds), applicationsChannel, announcementsChannel, bridgeSecret,
+    sessionSecret: sessionSecret || randomBytes(32), roleIds: new Set(roleIds), applicationsChannel, announcementsChannel, portalLogsChannel, bridgeSecret,
     redirectUri: new URL('/auth/callback', origin).href
   };
 }

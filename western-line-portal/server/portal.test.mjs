@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { readConfig, guildId } from './config.mjs';
 import { createHandler } from './index.mjs';
+import { applicationTargets, canManageApplication, roleAccess } from './qualifications.mjs';
 
 const leader = '703990442894688356';
 const member = '123450000000000001';
@@ -26,7 +27,8 @@ const config = readConfig({
   PUBLIC_ORIGIN:origin, DISCORD_CLIENT_ID:'123450000000000005', DISCORD_CLIENT_SECRET:'fake-secret',
   DISCORD_BOT_TOKEN:'fake-bot-test-token', SESSION_SECRET:'fake-session-key-for-integration-tests-only',
   MANAGEABLE_ROLE_IDS:`${role},${adminRole},${developerRole}`, APPLICATIONS_CHANNEL_ID:channel,
-  ANNOUNCEMENTS_CHANNEL_ID:announcements, FIVEM_BRIDGE_SECRET:bridge
+  ANNOUNCEMENTS_CHANNEL_ID:announcements, FIVEM_BRIDGE_SECRET:bridge,
+  PORTAL_LOGS_CHANNEL_ID:'123450000000000055'
 });
 
 test('Render uses its public HTTPS URL and can boot before Discord is connected', () => {
@@ -57,6 +59,8 @@ test('Discord authentication, division qualifications, community reviews and Fiv
   ]);
   const mutations = [];
   const records = [];
+  const audits = [];
+  const pins = new Set();
   let isChannelPrivate = true;
   async function discordTestDouble(url, {method, body, headers}) {
     assert.equal(new URL(url).hostname, 'discord.com');
@@ -121,14 +125,25 @@ test('Discord authentication, division qualifications, community reviews and Fiv
       if (method === 'GET') return Response.json(records);
       mutations.push({path,method,body:JSON.parse(body)});
       const record = {id:`1234500000000001${String(records.length).padStart(2,'0')}`,
-        author:{id:config.clientId},timestamp:'2026-11-24T18:00:00Z',embeds:JSON.parse(body).embeds};
+        author:{id:config.clientId},timestamp:'2026-11-24T18:00:00Z',...JSON.parse(body)};
       records.push(record);
       return Response.json(record);
+    }
+    if (path === '/channels/123450000000000055/messages') {
+      audits.push(JSON.parse(body));
+      return Response.json({id:'123450000000000056'});
+    }
+    if (path === `/channels/${channel}/messages/pins`) {
+      return Response.json({items:records.filter(record => pins.has(record.id)).map(message => ({message})),has_more:false});
+    }
+    if (path.startsWith(`/channels/${channel}/messages/pins/`)) {
+      pins.add(path.split('/').at(-1));
+      return new Response(null,{status:204});
     }
     if (path.startsWith(`/channels/${channel}/messages/`)) {
       const record = records.find(item => path.endsWith('/'+item.id));
       if (!record) return new Response(null,{status:404});
-      if (method === 'PATCH') record.embeds = JSON.parse(body).embeds;
+      if (method === 'PATCH') Object.assign(record,JSON.parse(body));
       return Response.json(record);
     }
     assert.fail(`Unexpected Discord request: ${method} ${path}`);
@@ -216,6 +231,17 @@ test('Discord authentication, division qualifications, community reviews and Fiv
   assert.equal((await (await get('/api/tickets',memberSession)).json()).records[0].status,'Closed');
   assert.equal((await get('/api/announcements',memberSession)).status,403);
   assert.equal((await (await get('/api/announcements',leaderSession)).json()).posts[0].text,'Server opening');
+  const option = async () => (await (await get('/api/application-options',memberSession)).json()).options.find(o => o.id === 'met');
+  const applicationLink = 'https://example.test/met';
+  assert.equal((await post('/api/application-options',memberSession,{id:'met',open:true,url:applicationLink})).status,403);
+  assert.equal((await post('/api/application-options',leaderSession,{id:'met',open:false,url:applicationLink})).status,200);
+  assert.equal((await option()).url,undefined);
+  assert.equal((await post('/api/application-options',leaderSession,{id:'met',open:true})).status,200);
+  assert.equal((await option()).url,applicationLink);
+  assert.equal((await post('/api/application-options',leaderSession,{id:'met',open:false})).status,200);
+  assert.equal((await option()).url,undefined);
+  assert.ok(audits.some(log=>log.content.includes('Closed applications for Metropolitan Police Service')));
+  assert.ok(audits.every(log=>!log.content.includes(applicationLink) && log.allowed_mentions.roles[0] === '1566156659204563014'));
   assert.equal((await get('/api/calendar')).status,401);
   assert.deepEqual((await (await get('/api/calendar',memberSession)).json()).events.map(event => event.name),['Community patrol']);
   assert.equal((await (await get('/api/calendar',leaderSession)).json()).events.length,2);
@@ -289,4 +315,18 @@ test('Discord authentication, division qualifications, community reviews and Fiv
   assert.equal((await get('/api/me',memberSession)).status,403);
   const logout = await post('/api/logout',leaderSession,{});
   assert.match(logout.headers.get('Set-Cookie'),/Max-Age=0; Secure/);
+});
+
+test('application command and service assignment scopes', () => {
+  const auth = (...roles) => ({leadership:false,member:{roles}});
+  const target = id => applicationTargets.find(item=>item.id===id);
+  assert.ok(canManageApplication(auth('1566154327612072046',erptRole),target('erpt')));
+  assert.ok(!canManageApplication(auth(sergeantRole,erptRole),target('erpt')));
+  assert.ok(!canManageApplication(auth('1566154327612072046',erptRole),target('rtpc')));
+  assert.ok(canManageApplication(auth('1577104231658299468'),target('rnli')));
+  const lasLead = auth('1566156216265211914');
+  assert.ok(canManageApplication(lasLead,target('btp')));
+  assert.ok(roleAccess(lasLead,{id:'1566151585590157564'},new Set()));
+  assert.equal(roleAccess(lasLead,{id:rtpcQualification},new Set()),null);
+  assert.equal(roleAccess(lasLead,{id:'1566156216265211914'},new Set()),null);
 });

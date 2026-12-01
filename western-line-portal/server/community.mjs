@@ -1,11 +1,12 @@
 import { guildId, isSnowflake, leaders } from './config.mjs';
-import { leadershipRoles } from './qualifications.mjs';
+import { applicationTargets, canManageApplication, leadershipRoles } from './qualifications.mjs';
 
 const guildPath = `/guilds/${guildId}`;
 const viewChannel = 1n << 10n;
 const readHistory = 1n << 16n;
 const administrator = 1n << 3n;
 const formerPortalBot = '1566252502419247164';
+const managementRole = '1566156659204563014';
 
 const departments = new Map([
   ['MET', 'Metropolitan Police Service'], ['LAS', 'London Ambulance Service'], ['LFB', 'London Fire Brigade']
@@ -43,6 +44,93 @@ export function canReadChannel(auth, guild, roles, channel) {
 
 export function createCommunity(config, discord, HttpError) {
   const cooldown = new Map();
+  let applicationWrites = Promise.resolve();
+  const prefix = 'TWL application setting ';
+
+  async function audit(auth, action, result) {
+    if (!config.portalLogsChannel) return result;
+    try {
+      const sent = await discord(`/channels/${config.portalLogsChannel}/messages`,{
+        method:'POST',
+        body:{content:`<@&${managementRole}> **Portal activity**\n${action}\nActor Discord ID: ${auth.id}`,
+          allowed_mentions:{parse:[],roles:[managementRole]}}
+      });
+      if (sent) return result;
+    } catch { /* The portal change has already been applied. */ }
+    console.error('Portal audit delivery failed', auth.id, action);
+    return {...result,message:result.message + ' Management notification could not be delivered.'};
+  }
+
+  function safeLink(value) {
+    if (typeof value !== 'string' || value.length > 1200) return '';
+    try {
+      const url = new URL(value);
+      return url.protocol === 'https:' && !url.username && !url.password ? url.href : '';
+    } catch { return ''; }
+  }
+
+  async function applicationRecords() {
+    const messages = await reviewChannel();
+    const records = new Map();
+    let before = '';
+    do {
+      const pins = await discord(messages + '/pins?limit=50' + (before ? '&before=' + encodeURIComponent(before) : ''));
+      if (!Array.isArray(pins?.items)) throw new HttpError(502,'Could not read application settings.');
+      for (const {message} of pins.items) {
+        if (message?.author?.id !== config.clientId || !message.content?.startsWith(prefix)) continue;
+        try {
+          const entry = JSON.parse(message.content.slice(prefix.length));
+          if (!records.has(entry.id)) records.set(entry.id, {...entry,messageId:message.id});
+        } catch { /* Ignore unrelated or damaged pins. */ }
+      }
+      before = pins.has_more ? pins.items.at(-1)?.pinned_at : '';
+      if (pins.has_more && !before) throw new HttpError(502,'Could not finish reading application settings.');
+    } while (before);
+    return {messages,records};
+  }
+
+  async function applicationOptions(auth) {
+    const {records} = await applicationRecords();
+    return {canEditLinks:auth.leadership, options:applicationTargets.map(target => {
+      const record = records.get(target.id);
+      const url = safeLink(record?.url);
+      const open = Boolean(record?.open && url);
+      return {id:target.id, department:target.department, name:target.name, open,
+        hasLink:Boolean(url), canManage:Boolean(canManageApplication(auth,target)),
+        ...(open && {url})};
+    })};
+  }
+
+  function updateApplication(auth,data) {
+    const target = applicationTargets.find(item => item.id === data.id);
+    if (!target || typeof data.open !== 'boolean') throw new HttpError(400,'Select an application and status.');
+    if (!canManageApplication(auth,target) || ('url' in data && !auth.leadership)) {
+      throw new HttpError(403,'You cannot change this application setting.');
+    }
+    const pending = applicationWrites.then(async () => {
+      const {messages,records} = await applicationRecords();
+      const old = records.get(target.id);
+      const url = 'url' in data ? safeLink(data.url) : safeLink(old?.url);
+      if (('url' in data && !url) || (data.open && !url)) {
+        throw new HttpError(400,'Add a valid HTTPS application link before opening.');
+      }
+      const body = {content:prefix + JSON.stringify({id:target.id,open:data.open,url}), allowed_mentions:{parse:[]}, flags:4};
+      if (old) {
+        if (!await discord(messages + '/' + old.messageId,{method:'PATCH',body})) {
+          throw new HttpError(502,'Could not save application settings.');
+        }
+      } else {
+        const message = await discord(messages,{method:'POST',body});
+        if (!message?.id || !await discord(messages + '/pins/' + message.id,{method:'PUT'})) {
+          throw new HttpError(502,'Could not save application settings.');
+        }
+      }
+      const action = 'url' in data ? 'Updated the application link' : data.open ? 'Opened applications' : 'Closed applications';
+      return audit(auth,`${action} for ${target.name}.`,{message:'Application settings saved.'});
+    });
+    applicationWrites = pending.catch(() => {});
+    return pending;
+  }
 
   async function reviewChannel() {
     if (!config.applicationsChannel) throw new HttpError(404, 'Portal submissions are not open.');
@@ -180,5 +268,5 @@ export function createCommunity(config, discord, HttpError) {
       }))};
   }
 
-  return {submit, list, review, announcements, calendar};
+  return {submit, list, review, announcements, calendar, applicationOptions, updateApplication, audit};
 }
