@@ -3,7 +3,6 @@ import { portalOrigin } from './config.js';
 const element = id => document.getElementById(id);
 const status = element('portal-status');
 const signIn = element('sign-in');
-const signInPending = element('sign-in-pending');
 const signOut = element('sign-out');
 const sessionLabel = element('session-label');
 const roleSearch = element('role-search');
@@ -152,8 +151,6 @@ function showSignedOut(message) {
   element('overview-account').hidden = true;
   sessionLabel.textContent = 'Guest';
   signOut.hidden = true;
-  signInPending.hidden = true;
-  signIn.hidden = false;
   status.textContent = message;
   showView();
 }
@@ -163,9 +160,6 @@ async function initialise() {
   if (!api) {
     if (/^https:\/\/[^/?#]+\/?$/.test(portalOrigin)) {
       signIn.href = new URL('/auth/discord', portalOrigin).href;
-      showSignedOut('Use your Discord account to sign in.');
-    } else {
-      status.textContent = 'Discord sign-in is temporarily unavailable.';
     }
     return;
   }
@@ -173,6 +167,7 @@ async function initialise() {
     status.textContent = 'Discord sign-in is temporarily unavailable.';
     return;
   }
+  signIn.href = 'auth/discord';
   const url = new URL(location.href);
   const auth = url.searchParams.get('auth');
   if (auth) {

@@ -8,7 +8,7 @@
   <link rel="icon" href="media/roundel.png">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="portal.css?v=5">
-  <script type="module" src="portal.js?v=5"></script>
+  <script type="module" src="portal.js?v=6"></script>
 </head>
 <body class="portal-dashboard">
   <a href="#main" class="skip">Skip to content</a>
@@ -58,11 +58,10 @@
           <section class="dashboard-sign-in" id="guest-sign-in" aria-labelledby="sign-in-title">
             <div>
               <h2 id="sign-in-title">Sign in to your account</h2>
-              <p id="portal-status" role="status">Checking Discord sign-in…</p>
-              <noscript><p>Enable JavaScript to use Discord sign-in.</p></noscript>
+              <p id="portal-status" role="status">Use your Discord account to sign in.</p>
+              <noscript><p>Enable JavaScript to view your portal dashboard after signing in.</p></noscript>
             </div>
-            <button id="sign-in-pending" class="dashboard-button dashboard-button-primary" type="button" disabled aria-describedby="portal-status">Continue with Discord</button>
-            <a hidden id="sign-in" class="dashboard-button dashboard-button-primary" href="auth/discord">Continue with Discord</a>
+            <a id="sign-in" class="dashboard-button dashboard-button-primary" href="https://twl-member-portal.onrender.com/auth/discord" aria-describedby="portal-status">Continue with Discord</a>
           </section>
 
           <section class="dashboard-departments" aria-labelledby="departments-title">
