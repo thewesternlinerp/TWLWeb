@@ -324,7 +324,12 @@ test('application command and service assignment scopes', () => {
   assert.ok(canManageApplication(auth('1566154327612072046',erptRole),target('erpt')));
   assert.ok(!canManageApplication(auth(sergeantRole,erptRole),target('erpt')));
   assert.ok(!canManageApplication(auth('1566154327612072046',erptRole),target('rtpc')));
-  assert.ok(canManageApplication(auth('1577104231658299468'),target('rnli')));
+  for (const metCommand of ['1577104231658299468','1577104226155495504','1566153572687675402']) {
+    assert.ok(canManageApplication(auth(metCommand),target('met')));
+    assert.ok(canManageApplication(auth(metCommand),target('rtpc')));
+    assert.ok(!canManageApplication(auth(metCommand),target('las')));
+    assert.ok(!canManageApplication(auth(metCommand),target('rnli')));
+  }
   const lasLead = auth('1566156216265211914');
   assert.ok(canManageApplication(lasLead,target('btp')));
   assert.ok(roleAccess(lasLead,{id:'1566151585590157564'},new Set()));
