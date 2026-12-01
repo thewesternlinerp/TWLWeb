@@ -190,6 +190,23 @@
 .department-las { --department-accent:#83dab9; }
 .department-lfb { --department-accent:#ffa1a7; }
 .department-civ { --department-accent:#ffcb89; }
+.department-highways { --department-accent:#f8ea7a; }
+.application-departments { display: grid; gap: .6rem; margin-top: .9rem; }
+.application-department {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  padding: .65rem .85rem;
+  border: 1px solid var(--department-accent);
+  border-inline-start-width: 4px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--department-accent) 14%, var(--portal-field));
+  color: var(--department-accent);
+  font-weight: 720;
+  text-align: start;
+  text-decoration: none;
+}
+.application-department:disabled { opacity: 1; cursor: default; }
 .department-code {
   display: inline-block;
   padding: .18rem .38rem;

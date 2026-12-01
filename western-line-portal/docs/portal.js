@@ -527,10 +527,9 @@ signOut.addEventListener('click', async () => {
   sessionVersion += 1;
   try {
     await post('api/logout');
-    element('application-form').reset();
     element('role-form').reset();
     element('ticket-form').reset();
-    for (const id of ['sync-feedback','application-feedback','role-feedback','ticket-feedback']) element(id).textContent = '';
+    for (const id of ['sync-feedback','role-feedback','ticket-feedback']) element(id).textContent = '';
     showSignedOut('You’ve signed out.');
     signIn.focus();
   } catch {
@@ -539,22 +538,18 @@ signOut.addEventListener('click', async () => {
     signOut.disabled = false;
   }
 });
-for (const [formId,feedbackId,feed] of [
-  ['application-form','application-feedback','applications'], ['ticket-form','ticket-feedback','tickets']
-]) {
-  element(formId).addEventListener('submit', event => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const data = Object.fromEntries(new FormData(form));
-    const feedback = element(feedbackId);
-    handleAction(event.submitter || form.querySelector('button[type="submit"]'), feedback, async () => {
-      const result = await post(`api/${feed}`,data);
-      form.reset();
-      feedback.textContent = result.message;
-      await loadFeed(feed);
-    });
+element('ticket-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const data = Object.fromEntries(new FormData(form));
+  const feedback = element('ticket-feedback');
+  handleAction(event.submitter || form.querySelector('button[type="submit"]'), feedback, async () => {
+    const result = await post('api/tickets',data);
+    form.reset();
+    feedback.textContent = result.message;
+    await loadFeed('tickets');
   });
-}
+});
 const roleMember = element('role-member');
 roleMember.addEventListener('paste', event => {
   const text = event.clipboardData?.getData('text/plain').trim() || '';

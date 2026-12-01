@@ -7,8 +7,8 @@
   <title>Member portal | The Western Line</title>
   <link rel="icon" href="media/roundel.png">
   <link rel="stylesheet" href="style.css?v=3">
-  <link rel="stylesheet" href="portal.css?v=8">
-  <script type="module" src="portal.js?v=10"></script>
+  <link rel="stylesheet" href="portal.css?v=9">
+  <script type="module" src="portal.js?v=11"></script>
 </head>
 <body class="portal-dashboard">
   <a href="#main" class="skip">Skip to content</a>
@@ -229,14 +229,14 @@
           <div class="dashboard-community-grid">
             <div class="dashboard-panel dashboard-form-panel">
               <h2>Apply to a department</h2>
-              <p>Your application goes to the review team in Discord.</p>
-              <form id="application-form">
-                <label>Department<select name="department" required><option value="">Select a department</option><option value="MET">Metropolitan Police Service</option><option value="LAS">London Ambulance Service</option><option value="LFB">London Fire Brigade</option></select></label>
-                <label>Why would you like to join?<textarea name="message" aria-describedby="application-hint" required minlength="30" maxlength="1000" rows="5" placeholder="Tell us what interests you and any roleplay experience you have."></textarea></label>
-                <p class="dashboard-hint" id="application-hint">Write 30 to 1,000 characters.</p>
-                <button class="dashboard-button dashboard-button-primary" type="submit">Send application</button>
-                <p class="dashboard-feedback" role="status" id="application-feedback"></p>
-              </form>
+              <p>Application links are coming soon.</p>
+              <div class="application-departments">
+                <button type="button" class="application-department department-met" disabled>Metropolitan Police Service</button>
+                <button type="button" class="application-department department-las" disabled>London Ambulance Service</button>
+                <button type="button" class="application-department department-lfb" disabled>London Fire Brigade</button>
+                <button type="button" class="application-department department-highways" disabled>Highways</button>
+                <button type="button" class="application-department department-civ" disabled>Civilian Operations</button>
+              </div>
             </div>
             <section class="dashboard-panel" aria-labelledby="applications-list-title">
               <header class="dashboard-list-header">
