@@ -3,9 +3,10 @@ import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { guildId, isSnowflake, leaders, openSeal, readConfig, seal } from './config.mjs';
+import { guildId, isSnowflake, openSeal, readConfig, seal } from './config.mjs';
 import { createCommunity } from './community.mjs';
 import { createFiveMBridge } from './fivem.mjs';
+import { leadershipRoles, roleAccess } from './qualifications.mjs';
 
 const discordApi = 'https://discord.com/api/v10';
 const discordUserAgent = 'DiscordBot (https://github.com/thewesternlinerp/TWLWeb, 1.0.0)';
@@ -119,12 +120,12 @@ export function createHandler(config, fetchDiscord = fetch) {
     const session = openSeal(config.sessionSecret, cookieValue(request, sessionName));
     if (session?.type !== 'session' || !isSnowflake(session.userId)) throw new HttpError(401, 'Sign in with Discord to continue.');
     const member = await memberById(session.userId);
-    return { id:session.userId, member, leadership:leaders.has(session.userId) };
+    return { id:session.userId, member, leadership:member.roles.some(id => leadershipRoles.has(id)) };
   }
 
-  function mayManage(role) {
-    return role && role.id !== guildId && config.roleIds.has(role.id) && !role.managed
-      && (BigInt(role.permissions) & restrictedPermissions) === 0n;
+  function manageableRole(auth, role) {
+    if (!role || role.id === guildId || role.managed || (BigInt(role.permissions) & restrictedPermissions) !== 0n) return null;
+    return roleAccess(auth, role, config.roleIds);
   }
 
   function begin(response) {
@@ -171,7 +172,11 @@ export function createHandler(config, fetchDiscord = fetch) {
       user:{ id:auth.id, username:user.username, displayName:nick || user.global_name || user.username,
         avatarUrl:user.avatar && /^[a-z0-9_]+$/i.test(user.avatar) ? `https://cdn.discordapp.com/avatars/${auth.id}/${user.avatar}.webp?size=96` : null },
       roles:roles.filter(role => auth.member.roles.includes(role.id) && role.id !== guildId).map(present),
-      manageableRoles:auth.leadership ? roles.filter(mayManage).map(present) : [],
+      manageableRoles:roles.flatMap(role => {
+        const access = manageableRole(auth, role);
+        if (!access) return [];
+        return [{...present(role), ...(access.division && { division:access.division.name })}];
+      }),
       applicationsEnabled:Boolean(config.applicationsChannel),
       announcementsEnabled:Boolean(config.announcementsChannel),
       leadership:auth.leadership
@@ -179,14 +184,20 @@ export function createHandler(config, fetchDiscord = fetch) {
   }
 
   async function changeRole(auth, data) {
-    if (!auth.leadership) throw new HttpError(403, 'Only Western Line leadership can manage roles here.');
     if (!isSnowflake(data.userId) || !isSnowflake(data.roleId) || !['add','remove'].includes(data.action)) {
       throw new HttpError(400, 'Enter a Discord user ID and select a role and action.');
     }
     const roles = await discord(`${guildPath}/roles`);
     const role = roles?.find(item => item.id === data.roleId);
-    if (!mayManage(role)) throw new HttpError(403, 'This role is not approved for portal management.');
-    await memberById(data.userId);
+    const access = manageableRole(auth, role);
+    if (!access) throw new HttpError(403, 'You cannot manage this Discord role through the portal.');
+    if (!auth.leadership && auth.id === data.userId) {
+      throw new HttpError(403, 'Ask another eligible lead to update your qualifications.');
+    }
+    const target = await memberById(data.userId);
+    if (!auth.leadership && !access.division.members.some(id => target.roles.includes(id))) {
+      throw new HttpError(403, 'This member does not hold a role in the qualification’s division.');
+    }
     const result = await discord(`${guildPath}/members/${data.userId}/roles/${data.roleId}`, {
       method:data.action === 'add' ? 'PUT' : 'DELETE',
       headers:{'X-Audit-Log-Reason':encodeURIComponent(`Western Line portal: ${auth.id} requested ${data.action}`)}

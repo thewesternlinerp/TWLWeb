@@ -12,12 +12,20 @@ const adminRole = '123450000000000003';
 const channel = '123450000000000004';
 const announcements = '123450000000000006';
 const announcementId = '123450000000000007';
+const supervisor = '123450000000000008';
+const developer = '123450000000000009';
+const ownerRole = '1566156649159335936';
+const developerRole = '1566156709280489562';
+const sergeantRole = '1566154426022887615';
+const erptRole = '1566282682806177856';
+const erptQualification = '1566282740066689077';
+const rtpcQualification = '1576287112985055335';
 const bridge = 'fake-fivem-bridge-key-for-testing-only';
 const origin = 'https://portal.example.test';
 const config = readConfig({
   PUBLIC_ORIGIN:origin, DISCORD_CLIENT_ID:'123450000000000005', DISCORD_CLIENT_SECRET:'fake-secret',
   DISCORD_BOT_TOKEN:'fake-bot-test-token', SESSION_SECRET:'fake-session-key-for-integration-tests-only',
-  MANAGEABLE_ROLE_IDS:`${role},${adminRole}`, APPLICATIONS_CHANNEL_ID:channel,
+  MANAGEABLE_ROLE_IDS:`${role},${adminRole},${developerRole}`, APPLICATIONS_CHANNEL_ID:channel,
   ANNOUNCEMENTS_CHANNEL_ID:announcements, FIVEM_BRIDGE_SECRET:bridge
 });
 
@@ -40,8 +48,13 @@ test('Render uses its public HTTPS URL and can boot before Discord is connected'
   }).configured,true);
 });
 
-test('Discord authentication, membership, applications and leadership-only role changes', async t => {
-  const membership = new Map([[leader,{user:{username:'sean'},roles:[role]}],[member,{user:{username:'member'},roles:[]}]]);
+test('Discord authentication, division qualifications, community reviews and FiveM activity', async t => {
+  const membership = new Map([
+    [leader,{user:{username:'sean'},roles:[role,ownerRole]}],
+    [member,{user:{username:'member'},roles:[]}],
+    [supervisor,{user:{username:'supervisor'},roles:[sergeantRole,erptRole]}],
+    [developer,{user:{username:'developer'},roles:[developerRole]}]
+  ]);
   const mutations = [];
   const records = [];
   let isChannelPrivate = true;
@@ -61,7 +74,10 @@ test('Discord authentication, membership, applications and leadership-only role 
     if (path === base + '/roles') {
       return Response.json([
         {id:role,name:'MET Member',permissions:'0',position:2},
-        {id:adminRole,name:'Admin',permissions:'8',position:3}
+        {id:adminRole,name:'Admin',permissions:'8',position:3},
+        {id:developerRole,name:'Developer',permissions:'0',position:4},
+        {id:erptQualification,name:'Standard Response Driver',permissions:'0',position:1},
+        {id:rtpcQualification,name:'TPAC Qualified',permissions:'0',position:1}
       ]);
     }
     const target = path.match(/\/members\/([0-9]+)(?:\/roles\/([0-9]+))?$/);
@@ -70,12 +86,18 @@ test('Discord authentication, membership, applications and leadership-only role 
     }
     if (target && ['PUT','DELETE'].includes(method)) {
       mutations.push({path,method,headers});
-      membership.get(target[1]).roles = method === 'PUT' ? [target[2]] : [];
+      const current = new Set(membership.get(target[1]).roles);
+      if (method === 'PUT') current.add(target[2]);
+      else current.delete(target[2]);
+      membership.get(target[1]).roles = [...current];
       return new Response(null,{status:204});
     }
     if (path === `/channels/${channel}`) {
       return Response.json({id:channel,guild_id:guildId,type:0,
-        permission_overwrites:[{id:guildId,type:0,allow:'0',deny:isChannelPrivate ? '1024' : '0'}]});
+        permission_overwrites:[
+          {id:guildId,type:0,allow:'0',deny:isChannelPrivate ? '1024' : '0'},
+          {id:ownerRole,type:0,allow:'1024',deny:'0'}
+        ]});
     }
     if (path === `/channels/${announcements}`) {
       return Response.json({id:announcements,guild_id:guildId,type:5,
@@ -142,7 +164,8 @@ test('Discord authentication, membership, applications and leadership-only role 
   const memberSession = session(await login(member));
   const profile = await (await get('/api/me',leaderSession)).json();
   assert.deepEqual(profile.roles,[{id:role,name:'MET Member'}]);
-  assert.deepEqual(profile.manageableRoles,profile.roles);
+  assert.equal(profile.leadership,true);
+  assert.deepEqual(profile.manageableRoles.map(item => item.id),[role,erptQualification,rtpcQualification]);
   assert.equal((await get('/api/me',leaderSession+'invalid')).status,401);
   const change = {userId:member,roleId:role,action:'add'};
   assert.equal((await post('/api/roles',memberSession,change)).status,403);
@@ -179,14 +202,42 @@ test('Discord authentication, membership, applications and leadership-only role 
   assert.equal((await get('/api/announcements',memberSession)).status,403);
   assert.equal((await (await get('/api/announcements',leaderSession)).json()).posts[0].text,'Server opening');
 
+  const supervisorSession = session(await login(supervisor));
+  const developerSession = session(await login(developer));
+  assert.equal((await (await get('/api/me',developerSession)).json()).leadership,true);
+  assert.equal((await (await get('/api/tickets',developerSession)).json()).records.length,2);
+  assert.deepEqual((await (await get('/api/me',supervisorSession)).json()).manageableRoles,
+    [{id:erptQualification,name:'Standard Response Driver',division:'ERPT'}]);
+  const qualification = {userId:member,roleId:erptQualification,action:'add'};
+  assert.equal((await post('/api/roles',supervisorSession,qualification)).status,403);
+  membership.get(member).roles.push(erptRole);
+  assert.equal((await post('/api/roles',supervisorSession,{...qualification,roleId:rtpcQualification})).status,403);
+  assert.equal((await post('/api/roles',supervisorSession,{...qualification,userId:supervisor})).status,403);
+  assert.equal((await post('/api/roles',developerSession,{...qualification,roleId:developerRole})).status,403);
+  assert.equal((await post('/api/roles',supervisorSession,qualification)).status,200);
+  assert.ok(membership.get(member).roles.includes(erptQualification));
+  assert.equal((await post('/api/roles',supervisorSession,{...qualification,action:'remove'})).status,200);
+  assert.ok(!membership.get(member).roles.includes(erptQualification));
+  membership.get(supervisor).roles = [erptRole];
+  assert.equal((await post('/api/roles',supervisorSession,qualification)).status,403);
+  assert.equal((await post('/api/roles',developerSession,{...qualification,roleId:rtpcQualification})).status,200);
+
   const observedAt = Date.now();
   const player = {discordId:member, observedAt, trackedSince:observedAt - 100000,
     playSeconds:60, online:true, character:'saved', cadAvailable:true,
     incidents:[{id:1,status:'Assigned',priority:'Emergency',location:'Do not expose'}]};
-  const sync = (value, players) => fetch(base + '/api/fivem/sync',{
-    method:'POST',headers:{Authorization:`Bearer ${value}`,'Content-Type':'application/json'},body:JSON.stringify({players})
+  const syncPayload = (value, data) => fetch(base + '/api/fivem/sync',{
+    method:'POST',headers:{Authorization:`Bearer ${value}`,'Content-Type':'application/json'},body:JSON.stringify(data)
   });
+  const sync = (value, players) => syncPayload(value, {players});
   assert.equal((await get('/api/fivem')).status,401);
+  assert.equal((await (await get('/api/fivem',memberSession)).json()).connected,false);
+  assert.equal((await syncPayload('incorrect',{heartbeat:true})).status,401);
+  assert.equal((await syncPayload(bridge,{heartbeat:true})).status,200);
+  const bridgeStatus = await (await get('/api/fivem',memberSession)).json();
+  assert.equal(bridgeStatus.connected,true);
+  assert.ok(bridgeStatus.lastSyncAt >= observedAt);
+  assert.equal(bridgeStatus.player,null);
   assert.equal((await sync('incorrect',[player])).status,401);
   assert.equal((await sync(bridge,[player,{...player}])).status,400);
   assert.equal((await sync(bridge,[player])).status,200);

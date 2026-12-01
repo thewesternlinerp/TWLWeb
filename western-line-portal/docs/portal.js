@@ -82,7 +82,7 @@ function renderRoles() {
 }
 
 function populate(member) {
-  const { user, roles, manageableRoles, applicationsEnabled, announcementsEnabled } = member;
+  const { user, roles, manageableRoles, applicationsEnabled, announcementsEnabled, leadership } = member;
   memberId = user.id;
   memberRoles = roles;
   renderRoles();
@@ -106,7 +106,20 @@ function populate(member) {
 
   const roleSelect = element('manageable-roles');
   const previousRole = roleSelect.value;
-  roleSelect.replaceChildren(...manageableRoles.map(role => new Option(role.name, role.id)));
+  const roleGroups = new Map();
+  for (const role of manageableRoles) {
+    const label = role.division || 'Other approved roles';
+    if (!roleGroups.has(label)) {
+      const group = document.createElement('optgroup');
+      group.label = label;
+      roleGroups.set(label, group);
+    }
+    roleGroups.get(label).append(new Option(role.name, role.id));
+  }
+  roleSelect.replaceChildren(...roleGroups.values());
+  element('role-management-help').textContent = leadership
+    ? 'Add or remove an approved Discord role for a Western Line member.'
+    : 'Add or remove a qualification for another member of your division.';
   if (manageableRoles.some(role => role.id === previousRole)) roleSelect.value = previousRole;
 
   const available = new Set(['overview', 'profile', 'fivem']);
@@ -135,6 +148,7 @@ function showSignedOut(message) {
   element('manageable-roles').replaceChildren();
   element('fivem-details').hidden = true;
   element('fivem-cad-list').replaceChildren();
+  element('fivem-bridge-status').textContent = '';
   element('fivem-status').textContent = '';
   for (const badge of departmentBadges) badge.hidden = true;
   element('overview-role-total').textContent = '';
@@ -272,6 +286,7 @@ async function loadFeed(feed) {
 }
 
 async function loadFiveM() {
+  const bridgeStatus = element('fivem-bridge-status');
   const message = element('fivem-status');
   const details = element('fivem-details');
   const button = element('fivem-refresh');
@@ -280,13 +295,16 @@ async function loadFiveM() {
   fivemRequest = ticket;
   button.disabled = true;
   details.hidden = true;
-  message.textContent = 'Checking FiveM activity…';
+  bridgeStatus.textContent = 'Checking the FiveM connection…';
+  message.textContent = '';
   try {
-    const {configured,player} = await request('api/fivem');
+    const {configured,connected,lastSyncAt,player} = await request('api/fivem', { signal: AbortSignal.timeout(24000) });
     if (fivemRequest !== ticket || version !== sessionVersion) return;
+    bridgeStatus.textContent = connected ? 'FiveM connected. Last sync ' + displayDate(lastSyncAt) + '.'
+      : lastSyncAt ? 'FiveM has stopped syncing. Last sync ' + displayDate(lastSyncAt) + '.'
+      : configured ? 'Waiting for a sync from the FiveM server.' : 'The FiveM bridge needs to be configured.';
     if (!player) {
-      message.textContent = configured ? 'Join FiveM with this Discord account to sync your activity.'
-        : 'The portal is waiting for the FiveM server connection.';
+      if (connected) message.textContent = 'Join FiveM with this Discord account to sync your activity.';
       return;
     }
     message.textContent = player.online ? 'Online in FiveM' : 'Last seen ' + displayDate(player.observedAt);
@@ -305,7 +323,7 @@ async function loadFiveM() {
     }));
     details.hidden = false;
   } catch (error) {
-    if (fivemRequest === ticket && version === sessionVersion) message.textContent = error.message;
+    if (fivemRequest === ticket && version === sessionVersion) bridgeStatus.textContent = error.message;
   } finally {
     if (fivemRequest === ticket) button.disabled = false;
   }

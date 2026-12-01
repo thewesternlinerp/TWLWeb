@@ -14,7 +14,7 @@ set twl_portal_bridge_secret "REPLACE_WITH_YOUR_PRIVATE_BRIDGE_KEY"
 ensure twl_portal_bridge
 ```
 
-4. Join FiveM with a Discord identifier visible to the server. Open **FiveM activity** in the portal and refresh after you’ve loaded in.
+4. Open **FiveM activity** in the portal and refresh to see the last server sync. The bridge reports every two minutes even when nobody with a Discord identifier is online. Join FiveM with a Discord identifier visible to the server and refresh after you’ve loaded in to verify personal activity.
 
 ## Character and CAD sources
 

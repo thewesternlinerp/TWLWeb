@@ -68,14 +68,13 @@ local function capture(player, session, online)
     }
 end
 
-local function send(players)
-    if #players == 0 then return end
+local function send(payload)
     PerformHttpRequest(origin .. '/api/fivem/sync', function(status)
         if status ~= 200 and os.time() - lastWarning >= 180 then
             lastWarning = os.time()
             print(('[twl_portal_bridge] Portal sync returned HTTP %s. Check the server-only key and HTTPS origin.'):format(status))
         end
-    end, 'POST', json.encode({players = players}), {
+    end, 'POST', json.encode(payload), {
         ['Content-Type'] = 'application/json',
         ['Authorization'] = 'Bearer ' .. secret
     }, {followLocation = false})
@@ -83,15 +82,23 @@ end
 
 local function syncPlayers()
     local batch = {}
+    local sent = false
     for _, raw in ipairs(GetPlayers()) do
         local player = tonumber(raw)
         local session = player and begin(player)
         if session then
             batch[#batch + 1] = capture(player, session, true)
-            if #batch == 6 then send(batch); batch = {} end
+            if #batch == 6 then
+                send({players = batch})
+                batch, sent = {}, true
+            end
         end
     end
-    send(batch)
+    if #batch > 0 then
+        send({players = batch})
+    elseif not sent then
+        send({heartbeat = true})
+    end
 end
 
 AddEventHandler('playerJoining', function()
@@ -100,7 +107,7 @@ AddEventHandler('playerJoining', function()
     SetTimeout(5000, function()
         if not GetPlayerName(player) then return end
         local session = begin(player)
-        if session then send({capture(player, session, true)}) end
+        if session then send({players = {capture(player, session, true)}}) end
     end)
 end)
 
@@ -108,7 +115,7 @@ AddEventHandler('playerDropped', function()
     local player = tonumber(source)
     local session = sessions[player]
     if not session then return end
-    send({capture(player, session, false)})
+    send({players = {capture(player, session, false)}})
     sessions[player], active[session.id] = nil, nil
 end)
 

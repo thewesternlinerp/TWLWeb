@@ -36,6 +36,7 @@ function cleanPlayer(player, now) {
 export function createFiveMBridge(secret, HttpError) {
   const snapshots = new Map();
   const expected = secret ? hash('Bearer ' + secret) : null;
+  let lastSyncAt = null;
 
   function verify(authorization) {
     if (!expected) throw new HttpError(503,'The FiveM bridge is not configured.');
@@ -46,6 +47,10 @@ export function createFiveMBridge(secret, HttpError) {
 
   function accept(data) {
     const now = Date.now();
+    if (data.heartbeat === true && Object.keys(data).length === 1) {
+      lastSyncAt = now;
+      return {received:true};
+    }
     if (!Array.isArray(data.players) || !data.players.length || data.players.length > 6) {
       throw new HttpError(400,'Send 1–6 FiveM player snapshots.');
     }
@@ -61,16 +66,19 @@ export function createFiveMBridge(secret, HttpError) {
       }
     }
     while (snapshots.size > 512) snapshots.delete(snapshots.keys().next().value);
+    lastSyncAt = now;
     return {accepted:players.length};
   }
 
   function profile(discordId) {
     const snapshot = snapshots.get(discordId);
-    const age = snapshot ? Date.now() - snapshot.observedAt : Infinity;
-    if (age > retentionMs) return {configured:Boolean(expected), player:null};
+    const now = Date.now();
+    const age = snapshot ? now - snapshot.observedAt : Infinity;
+    const connection = {configured:Boolean(expected), lastSyncAt, connected:lastSyncAt !== null && now - lastSyncAt < activityMs};
+    if (age > retentionMs) return {...connection, player:null};
     const {observedAt,trackedSince,playSeconds,character} = snapshot;
     const online = snapshot.online && age < activityMs;
-    return {configured:true,player:{
+    return {...connection,player:{
       observedAt,trackedSince,playSeconds,character,online,
       cadAvailable:online && snapshot.cadAvailable,
       incidents:online && snapshot.cadAvailable ? snapshot.incidents : []

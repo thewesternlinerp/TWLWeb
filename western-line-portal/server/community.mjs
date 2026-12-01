@@ -1,9 +1,11 @@
 import { guildId, isSnowflake, leaders } from './config.mjs';
+import { leadershipRoles } from './qualifications.mjs';
 
 const guildPath = `/guilds/${guildId}`;
 const viewChannel = 1n << 10n;
 const readHistory = 1n << 16n;
 const administrator = 1n << 3n;
+const formerPortalBot = '1566252502419247164';
 
 const departments = new Map([
   ['MET', 'Metropolitan Police Service'], ['LAS', 'London Ambulance Service'], ['LFB', 'London Fire Brigade']
@@ -48,7 +50,8 @@ export function createCommunity(config, discord, HttpError) {
     const overwrites = channel?.permission_overwrites || [];
     const everyone = overwrites.find(item => item.type === 0 && item.id === guildId);
     const leakedAccess = overwrites.some(item => (BigInt(item.allow) & viewChannel)
-      && !(item.type === 1 && (leaders.has(item.id) || item.id === config.clientId)));
+      && !(item.type === 0 && leadershipRoles.has(item.id))
+      && !(item.type === 1 && (leaders.has(item.id) || item.id === config.clientId || item.id === formerPortalBot)));
     if (channel?.guild_id !== guildId || channel.type !== 0 || !everyone || !(BigInt(everyone.deny) & viewChannel) || leakedAccess) {
       throw new HttpError(503, 'The private review channel is unavailable.');
     }
@@ -136,7 +139,7 @@ export function createCommunity(config, discord, HttpError) {
     if (!guild || !Array.isArray(roles) || channel?.guild_id !== guildId || ![0,5].includes(channel.type)) {
       throw new HttpError(503, 'The announcements channel is unavailable.');
     }
-    if (!canReadChannel(auth, guild, roles, channel)) {
+    if (!auth.leadership && !canReadChannel(auth, guild, roles, channel)) {
       throw new HttpError(403, 'Your Discord account needs access to the announcements channel.');
     }
     const messages = await discord(`/channels/${channel.id}/messages?limit=12`);
