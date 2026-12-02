@@ -163,18 +163,20 @@ export function departmentCommand(id, members, roles) {
   if (!ranks) return {leads:[],divisions:[]};
   const ranked = [...roles].sort((a,b)=>b.position-a.position);
   const people = members.filter(member=>!member.pending && member.user && !member.user.bot && Array.isArray(member.roles));
-  function roster(required, positions) {
+  function roster(required, positions, division = false) {
     return people.flatMap(({user,roles:held})=>{
-      if (required && !held.includes(required)) return [];
+      if (required && !required.some(id=>held.includes(id))) return [];
+      if (division && leads.some(id=>held.includes(id))) return [];
       const role = ranked.find(item=>positions.includes(item.id) && held.includes(item.id));
+      if (division && !ranks.slice(0,3).includes(role?.id)) return [];
       return role ? [{id:user.id,username:user.username,rank:role.name.split('|').at(-1).trim(),position:role.position}] : [];
     }).sort((a,b)=>b.position-a.position || a.username.localeCompare(b.username));
   }
   return {leads:roster(null,leads),divisions:department.groups.slice(1)
     .filter(group=>group.members || extraDivisionMembers[group.id] || group.id === 'hems')
-    .map(group=>({name:group.name,contacts:group.id === 'hems'
-      ? roster(null,['1572408508006268928','1576670226278260867'])
-      : roster((group.members || extraDivisionMembers[group.id]).at(-1),ranks)}))};
+    .map(group=>({name:group.name,contacts:roster(group.id === 'hems'
+      ? ['1572408508006268928','1576670226278260867']
+      : [(group.members || extraDivisionMembers[group.id]).at(-1)],ranks,true)}))};
 }
 const qualificationDivisions = new Map(divisions.flatMap(division =>
   (division.qualifications || []).map(id => [id, division])

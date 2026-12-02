@@ -365,13 +365,29 @@ test('application command and service assignment scopes', () => {
 test('hub contacts require rank and the specific division command role', () => {
   const rank = {id:sergeantRole,name:'MPS | Sergeant',position:194};
   const silver = {id:'1577104231658299468',name:'MET | Silver Command',position:201};
+  const superintendent = {id:'1566154137798709268',name:'MPS | Superintendent',position:198};
   const memberItem = (id,username,roles) => ({user:{id,username},roles});
   const roster = departmentCommand('met',[
     memberItem(member,'rank-only',[rank.id,erptRole]),
     memberItem(supervisor,'erpt-command',[rank.id,'1566282684437766267']),
-    memberItem(leader,'chief',[silver.id])
-  ],[rank,silver]);
+    memberItem(leader,'chief',[silver.id,rank.id,'1566282684437766267']),
+    memberItem(developer,'senior',[superintendent.id,rank.id,'1566282684437766267'])
+  ],[rank,silver,superintendent]);
   assert.deepEqual(roster.leads.map(person=>person.username),['chief']);
   assert.deepEqual(roster.divisions.find(division=>division.name.startsWith('ERPT')).contacts.map(person=>[person.username,person.rank]),
     [['erpt-command','Sergeant']]);
+});
+
+test('LAS and LFB service leads appear only in service command', () => {
+  for (const [service,junior,senior,command] of [
+    ['las','1566156247462576179','1566156216265211914','1566282708919787570'],
+    ['lfb','1566156036128247848','1577109088033050717','1566282733976559798']
+  ]) {
+    const result = departmentCommand(service,[
+      {user:{id:member,username:'division'},roles:[junior,command]},
+      {user:{id:leader,username:'service'},roles:[junior,senior,command]}
+    ],[{id:junior,name:'Division rank',position:1},{id:senior,name:'Service command',position:2}]);
+    assert.deepEqual(result.leads.map(person=>person.username),['service']);
+    assert.deepEqual(result.divisions.flatMap(group=>group.contacts.map(person=>person.username)),['division']);
+  }
 });
