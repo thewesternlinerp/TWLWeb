@@ -6,13 +6,14 @@ import { fileURLToPath } from 'node:url';
 import { guildId, isSnowflake, openSeal, readConfig, seal } from './config.mjs';
 import { createCommunity } from './community.mjs';
 import { createFiveMBridge } from './fivem.mjs';
+import { createTeamDirectory } from './team.mjs';
 import { leadershipRoles, roleAccess, roleDepartments } from './qualifications.mjs';
 
 const discordApi = 'https://discord.com/api/v10';
 const discordUserAgent = 'DiscordBot (https://github.com/thewesternlinerp/TWLWeb, 1.0.0)';
 const guildPath = `/guilds/${guildId}`;
 const mediaTypes = {'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.jpg':'image/jpeg','.png':'image/png'};
-const publicFiles = new Set(['/index.html','/portal.html','/privacy.html','/config.js','/portal.js','/site.js','/style.css','/portal.css']);
+const publicFiles = new Set(['/index.html','/portal.html','/team.html','/privacy.html','/config.js','/portal.js','/site.js','/team.js','/style.css','/portal.css']);
 // Never grant Discord roles carrying these guild-wide moderator or administration permissions.
 const restrictedPermissions = [1,2,3,4,5,7,13,21,22,23,24,28,29,30,33,34,36,38,40,41,43,44,46,52].reduce((mask, bit) => mask | (1n << BigInt(bit)), 0n);
 
@@ -107,6 +108,7 @@ export function createHandler(config, fetchDiscord = fetch) {
     return response.json();
   }
   const community = createCommunity(config, discord, HttpError);
+  const teamDirectory = createTeamDirectory(guildPath, discord);
   const fivem = createFiveMBridge(config.bridgeSecret, HttpError);
 
   async function memberById(id) {
@@ -128,9 +130,10 @@ export function createHandler(config, fetchDiscord = fetch) {
     return roleAccess(auth, role, config.roleIds);
   }
 
-  function begin(response) {
+  function begin(response, search) {
     const state = randomBytes(32).toString('base64url');
-    setCookie(response, config, stateName, seal(config.sessionSecret, {type:'state', state, expires:Date.now()+600000}), 600);
+    const applications = search.get('view') === 'applications';
+    setCookie(response, config, stateName, seal(config.sessionSecret, {type:'state', state, applications, expires:Date.now()+600000}), 600);
     const oauth = new URL('https://discord.com/oauth2/authorize');
     oauth.search = new URLSearchParams({client_id:config.clientId,redirect_uri:config.redirectUri,
       response_type:'code',scope:'identify',state});
@@ -156,7 +159,7 @@ export function createHandler(config, fetchDiscord = fetch) {
       await memberById(user.id);
       const maxAge = 8 * 60 * 60;
       setCookie(response, config, sessionName, seal(config.sessionSecret, {type:'session',userId:user.id,expires:Date.now()+maxAge*1000}), maxAge);
-      return redirect(response, '/portal.html');
+      return redirect(response, challenge.applications ? '/portal.html#applications' : '/portal.html');
     } catch (error) {
       return redirect(response, '/portal.html?auth=' + (['not_member','pending'].includes(error.code) ? error.code : 'unavailable'));
     }
@@ -220,7 +223,11 @@ export function createHandler(config, fetchDiscord = fetch) {
       if (request.method === 'GET' && pathname === '/api/status') return reply(response,200,{configured:config.configured});
       if (!pathname.startsWith('/api/') && !pathname.startsWith('/auth/')) return reply(response,404,{error:'Page not found.'});
       if (!config.configured) return reply(response,503,{error:'Discord sign-in is awaiting configuration.'});
-      if (request.method === 'GET' && pathname === '/auth/discord') return begin(response);
+      if (request.method === 'GET' && pathname === '/api/team') {
+        response.setHeader('Access-Control-Allow-Origin','https://thewesternlinerp.github.io');
+        return reply(response,200,await teamDirectory());
+      }
+      if (request.method === 'GET' && pathname === '/auth/discord') return begin(response,searchParams);
       if (request.method === 'GET' && pathname === '/auth/callback') return callback(request,response,searchParams);
       if (request.method === 'POST' && pathname === '/api/logout') {
         await jsonInput(request,config);

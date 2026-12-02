@@ -262,6 +262,7 @@ async function initialise() {
   if (!api) {
     if (/^https:\/\/[^/?#]+\/?$/.test(portalOrigin)) {
       signIn.href = new URL('/auth/discord', portalOrigin).href;
+      updateSignInDestination();
     }
     return;
   }
@@ -271,6 +272,7 @@ async function initialise() {
     return;
   }
   signIn.href = 'auth/discord';
+  updateSignInDestination();
   const url = new URL(location.href);
   const auth = url.searchParams.get('auth');
   if (auth) {
@@ -282,6 +284,13 @@ async function initialise() {
   } catch (error) {
     showSignedOut(auth ? failMessage(auth) : error.status === 401 ? failMessage() : error.message, auth || error.code);
   }
+}
+
+function updateSignInDestination() {
+  const url = new URL(signIn.href,location.href);
+  if (location.hash === '#applications') url.searchParams.set('view','applications');
+  else url.searchParams.delete('view');
+  signIn.href = url.href;
 }
 
 async function handleAction(control, feedback, action) {
@@ -576,6 +585,7 @@ for (const link of navigation) {
   });
 }
 window.addEventListener('hashchange', () => {
+  updateSignInDestination();
   setMenuOpen(false);
   if (location.hash !== '#main') showView(location.hash.slice(1), true);
 });

@@ -75,6 +75,11 @@ test('Discord authentication, division qualifications, community reviews and Fiv
     assert.equal(headers.Authorization, 'Bot fake-bot-test-token');
     const base = `/guilds/${guildId}`;
     if (path === base) return Response.json({owner_id:leader});
+    if (path === base + '/members') return Response.json([
+      {user:{id:leader,username:'owner'},roles:[ownerRole]},
+      {user:{id:developer,username:'developer'},roles:[developerRole,'1575717309044236358']},
+      {user:{id:member,username:'member'},roles:[]}
+    ]);
     if (path === base + '/scheduled-events') {
       const event = {guild_id:guildId,status:1,scheduled_start_time:'2028-01-01T12:00:00Z'};
       return Response.json([
@@ -157,8 +162,8 @@ test('Discord authentication, division qualifications, community reviews and Fiv
   const post = (path,cookie,body,requestOrigin = origin) => fetch(base + path,{
     method:'POST',headers:{Cookie:cookie,Origin:requestOrigin,'Content-Type':'application/json'},body:JSON.stringify(body)
   });
-  async function login(id, {validState = true} = {}) {
-    const start = await get('/auth/discord');
+  async function login(id, {validState = true, applications = false} = {}) {
+    const start = await get('/auth/discord' + (applications ? '?view=applications' : ''));
     const auth = new URL(start.headers.get('Location'));
     assert.equal(auth.searchParams.get('scope'),'identify');
     const challenge = start.headers.get('Set-Cookie').split(';')[0];
@@ -183,7 +188,12 @@ test('Discord authentication, division qualifications, community reviews and Fiv
   assert.equal((await get('/media/roundel.png')).status,200);
   assert.equal((await get('/.env')).status,404);
   assert.equal((await get('/api/me')).status,401);
+  const directory = await (await get('/api/team')).json();
+  assert.deepEqual(directory.ownership.map(item=>item.id),[leader]);
+  assert.deepEqual(directory.developers.map(item=>item.position),['Developer Consultant']);
+  assert.deepEqual(directory.staff,[]);
   assert.equal((await login(leader,{validState:false})).headers.get('Location'),'/portal.html?auth=expired');
+  assert.equal((await login(leader,{applications:true})).headers.get('Location'),'/portal.html#applications');
   assert.equal((await login('123450000000000099')).headers.get('Location'),'/portal.html?auth=not_member');
 
   const leaderSession = session(await login(leader));

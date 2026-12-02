@@ -12,6 +12,27 @@ dialog{border:1px solid #ffffff45;border-radius:12px;background:#111a29;color:wh
 .role-heading{margin-top:1.15rem}
 #sign-in-pending:disabled{cursor:not-allowed}
 .team-avatar{display:block;object-fit:cover}
+.team-card-details{min-width:0;overflow-wrap:anywhere}
+.site-actions{display:flex;gap:.45rem;justify-content:flex-end;align-items:center}
+.site-theme{min-height:39px;padding:.35rem .55rem;border:1px solid #ffffff65;border-radius:7px;background:#181c32;color:#fff;font-size:.8rem;font-weight:650;max-width:100%}
+.dept{text-decoration:none;color:inherit}
+.dept:hover{border-color:var(--red-dark)}
+.team-directory main>section+section{margin-top:2.75rem}
+.team-directory h1{font-size:clamp(2.6rem,7vw,5rem)}
+.team-directory section>h2{margin-bottom:1rem}
+:root:is([data-theme="dark"],[data-theme="gradient"]){color-scheme:dark;--paper:#101523;--ink:#f5f1e8;--muted:#c5cbd8;--line:#37465f;--red-dark:#ff9ca8}
+:is([data-theme="dark"],[data-theme="gradient"]) :is(.dept,.team-card){background:#1b2539}
+:is([data-theme="dark"],[data-theme="gradient"]) .button-red{background:#b92636}
+:is([data-theme="dark"],[data-theme="gradient"]) .button-red:hover{background:#d23342}
+[data-theme="gradient"] body{background:var(--twl-gradient)}
+[data-theme="gradient"] :is(.dept,.team-card){border-color:#f3d68d5c;background:linear-gradient(150deg,#172341,#332133)}
+[data-theme="gradient"] :is(.dept,.team-card) small{color:var(--gold)}
+@media(max-width:760px){
+  .site-actions{grid-row:2;grid-column:1/-1;justify-content:flex-start}
+  .site-actions :is(.button,.site-theme){min-height:44px}
+  .topbar-inner:has(.site-actions)>nav{grid-row:3;grid-column:1/-1}
+  html:has(.site-actions){scroll-padding-top:156px}
+}
 .footer-links{display:flex;flex-wrap:wrap;gap:.6rem 1rem}
 .footer-links a{color:#c5cfdb;font-size:.88rem;text-underline-offset:.2em}
 .footer-links a:hover{color:#fff}

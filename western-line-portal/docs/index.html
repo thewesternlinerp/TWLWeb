@@ -7,15 +7,16 @@
   <meta name="theme-color" content="#101a31">
   <title>The Western Line | London FiveM Roleplay</title>
   <link rel="icon" href="media/roundel.png">
-  <link rel="stylesheet" href="style.css?v=3">
+  <link rel="stylesheet" href="style.css?v=4">
   <script type="module" src="site.js?v=2"></script>
+  <script type="module" src="team.js"></script>
 </head>
 <body>
 <a href="#main" class="skip">Skip to content</a>
 <header class="topbar"><div class="wrap topbar-inner">
   <a class="brand" href="./"><img src="media/roundel.png" width="38" height="38" alt=""><span>The Western Line<small>London Roleplay</small></span></a>
   <nav aria-label="Main navigation"><a href="#departments">Departments</a><a href="#gallery">Gallery</a><a href="#team">Team</a><a href="#join">How to join</a></nav>
-  <a class="button button-small button-light" href="portal.html">Member portal</a>
+  <div class="site-actions"><select class="site-theme" data-theme-select aria-label="Website theme" hidden><option value="light">Light</option><option value="dark">Dark</option><option value="gradient">Western Line Gradient</option></select><a class="button button-small button-light" href="portal.html">Member portal</a></div>
 </div></header>
 <main id="main">
   <section class="hero" aria-labelledby="title">
@@ -40,10 +41,13 @@
   <section id="departments" class="section wrap">
     <div class="section-heading"><div><p class="kicker"><span></span> Departments</p><h2>Find your role.</h2></div><p>Work a shift with the emergency services or tell your own story as a civilian.</p></div>
     <div class="dept-grid">
-      <article class="dept"><img src="media/road-policing-unit.jpg" alt="Road Policing Unit" loading="lazy"><div><small>Police</small><h3>Metropolitan Police Service</h3><p>From neighbourhood patrols to traffic stops and response calls.</p></div></article>
-      <article class="dept dept-ambulance"><img src="media/royal-crusade-hospital.jpg" alt="Royal Crusade Hospital" loading="lazy"><div><small>Ambulance</small><h3>London Ambulance Service</h3><p>Respond to medical calls, treat patients and bring them to hospital.</p></div></article>
-      <article class="dept dept-fire"><img src="media/station-020140.jpg" alt="Fire station in game" loading="lazy"><div><small>Fire and rescue</small><h3>London Fire Brigade</h3><p>Attend incidents and work alongside police and ambulance crews.</p></div></article>
-      <article class="dept dept-civ"><img src="media/station-020728.jpg" alt="Waterfront in game" loading="lazy"><div><small>Civilian</small><h3>Civilian roleplay</h3><p>Create a character and shape their day-to-day life in the city.</p></div></article>
+      <a class="dept" href="https://twl-member-portal.onrender.com/portal.html#applications"><img src="media/road-policing-unit.jpg" alt="" loading="lazy"><div><small>Police</small><h3>Metropolitan Police Service</h3><p>From neighbourhood patrols to traffic stops and response calls.</p></div></a>
+      <a class="dept" href="https://twl-member-portal.onrender.com/portal.html#applications"><img src="media/london-airport-police-station.jpg" alt="" loading="lazy"><div><small>Rail policing</small><h3>British Transport Police</h3><p>Police the railway and help keep passengers safe in roleplay.</p></div></a>
+      <a class="dept dept-ambulance" href="https://twl-member-portal.onrender.com/portal.html#applications"><img src="media/royal-crusade-hospital.jpg" alt="" loading="lazy"><div><small>Ambulance</small><h3>London Ambulance Service</h3><p>Respond to medical calls, treat patients and bring them to hospital.</p></div></a>
+      <a class="dept dept-fire" href="https://twl-member-portal.onrender.com/portal.html#applications"><img src="media/vehicle-lfb-hybrid-fire-engine.jpg" alt="" loading="lazy"><div><small>Fire and rescue</small><h3>London Fire Brigade</h3><p>Attend incidents and work alongside police and ambulance crews.</p></div></a>
+      <a class="dept" href="https://twl-member-portal.onrender.com/portal.html#applications"><img src="media/station-020728.jpg" alt="" loading="lazy"><div><small>Lifeboat rescue</small><h3>Royal National Lifeboat Institution</h3><p>Respond to emergencies on the water.</p></div></a>
+      <a class="dept" href="https://twl-member-portal.onrender.com/portal.html#applications"><img src="media/central-traffic-garage.jpg" alt="" loading="lazy"><div><small>Road operations</small><h3>Highways</h3><p>Support road users and manage disruptions on the network.</p></div></a>
+      <a class="dept dept-civ" href="https://twl-member-portal.onrender.com/portal.html#applications"><img src="media/station-020522.jpg" alt="" loading="lazy"><div><small>Civilian</small><h3>Civilian Operations</h3><p>Create a character and shape their day-to-day life in the city.</p></div></a>
     </div>
     <div class="field-note"><strong>From the loading screen to your first shift</strong><p>Choose a role when you load in. Service players select their callsign and go on duty before spawning. Civilians go straight to spawn selection.</p></div>
   </section>
@@ -59,12 +63,8 @@
     </div>
   </section>
   <section id="team" class="section wrap">
-    <div class="section-heading"><div><p class="kicker"><span></span> Leadership</p><h2>Meet the team.</h2></div><p>Get in touch through Discord for community or server enquiries.</p></div>
-    <div class="team-grid">
-      <a class="team-card" href="https://discord.com/users/723343308872744990"><img class="initials team-avatar" src="media/owner-westernspi.png" width="48" height="48" alt="" loading="lazy"><div><small>Owner</small><h3>WesternSpi</h3></div><span class="profile-link">Discord profile</span></a>
-      <a class="team-card" href="https://discord.com/users/703990442894688356"><img class="initials team-avatar" src="media/owner-sean.png" width="48" height="48" alt="" loading="lazy"><div><small>Owner</small><h3>Sean</h3><p>shadowspector2020</p></div><span class="profile-link">Discord profile</span></a>
-      <a class="team-card" href="https://discord.com/users/281562943928139776"><img class="initials team-avatar" src="media/owner-zac.png" width="48" height="48" alt="" loading="lazy"><div><small>Co-owner</small><h3>Zac</h3><p>webbymoto_uk</p></div><span class="profile-link">Discord profile</span></a>
-    </div>
+    <div class="section-heading"><h2>Ownership</h2></div>
+    <div class="team-grid" data-team="ownership">Loading from Discord…</div>
   </section>
   <section id="join" class="section join-band">
     <div class="wrap">
