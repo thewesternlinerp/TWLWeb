@@ -1,4 +1,24 @@
-import { discordInvite, guildId } from './config.js';
+import { discordInvite, guildId, portalOrigin } from './config.js';
+
+async function showApplicationStatus() {
+  const cards = [...document.querySelectorAll('[data-application-department]')];
+  if (!cards.length) return;
+  let status = new Map();
+  try {
+    const response = await fetch(new URL('/api/application-status',portalOrigin),{signal:AbortSignal.timeout(30_000)});
+    if (response.ok) status = new Map((await response.json()).departments.map(item=>[item.id,item.open]));
+  } catch { /* The department still links to Applications. */ }
+  for (const card of cards) {
+    const open = status.get(card.dataset.applicationDepartment);
+    const badge = document.createElement('small');
+    badge.className = 'application-state';
+    badge.dataset.state = open === undefined ? 'unknown' : open ? 'open' : 'closed';
+    badge.textContent = open === undefined ? 'Application status unavailable' : open ? 'Applications open' : 'Applications closed';
+    card.querySelector('h3').after(badge);
+  }
+}
+
+showApplicationStatus();
 
 const invite = /^https:\/\/(discord\.gg\/|discord\.com\/invite\/)[\w-]+\/?$/.test(discordInvite) ? discordInvite : '';
 for (const link of document.querySelectorAll('[data-discord]')) {

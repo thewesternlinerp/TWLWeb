@@ -24,6 +24,7 @@ let activeRoleDepartment = '';
 let activeRoleGroup = '';
 let applicationOptionsRequest;
 const emptyFeeds = {
+  training: 'No training requests or sign-offs yet.',
   applications: 'No recent applications.',
   tickets: 'No recent support tickets.',
   announcements: 'No announcements have been posted yet.'
@@ -91,6 +92,7 @@ function showView(requested = location.hash.slice(1), moveFocus = false) {
   element('current-view').textContent = selected.textContent;
   if (communityViews.has(currentView) && previous !== currentView) loadFeed(currentView);
   if (currentView === 'applications' && previous !== currentView) loadApplicationOptions();
+  if (currentView === 'department-hubs' && previous !== currentView) loadHubs();
   if (currentView === 'overview' && previous !== currentView && memberId) loadCalendar();
   if (currentView === 'fivem' && previous !== currentView) {
     loadFiveM();
@@ -196,10 +198,11 @@ function populate(member) {
   element('role-management-help').textContent = leadership
     ? 'Add or remove an approved Discord role for a Western Line member.'
     : 'Add or remove a qualification for another member of your division.';
-  const available = new Set(['overview', 'profile', 'fivem']);
+  const available = new Set(['overview', 'profile', 'fivem', 'department-hubs']);
   if (applicationsEnabled) {
     available.add('applications');
     available.add('tickets');
+    available.add('training');
   }
   if (announcementsEnabled) available.add('announcements');
   if (roleDepartments?.length) available.add('role-management');
@@ -207,6 +210,7 @@ function populate(member) {
   element('guest-sign-in').hidden = true;
   element('overview-calendar').hidden = false;
   element('overview-account').hidden = false;
+  element('training-qualifications').textContent = member.qualifications?.map(role=>role.name).join(' · ') || 'No tracked qualification roles yet.';
   signOut.hidden = false;
   showView();
   if (currentView === 'overview') loadCalendar();
@@ -233,6 +237,9 @@ function showSignedOut(message, reason) {
   element('fleet-status').textContent = '';
   element('overview-calendar').hidden = true;
   element('calendar-events').replaceChildren();
+  element('hub-content').hidden = true;
+  element('hub-select').replaceChildren();
+  element('training-qualifications').textContent = '';
   element('application-options').replaceChildren();
   element('application-options-status').textContent = '';
   for (const badge of departmentBadges) badge.hidden = true;
@@ -331,6 +338,7 @@ function requestRow(record, statuses, feed, feedback) {
     .filter(Boolean).join(' · ');
   if (metadata) row.append(textNode('p', metadata));
   row.append(textNode('p', record.detail, 'request-detail'));
+  if (record.signOff) row.append(textNode('p', 'Signed off ' + record.signOff));
   if (statuses.length) {
     const controls = document.createElement('div');
     controls.className = 'request-controls';
@@ -444,7 +452,13 @@ async function loadFeed(feed) {
     const data = await request(`api/${feed}`, {signal:AbortSignal.timeout(24000)});
     if (feedRequests.get(feed) !== ticket || version !== sessionVersion) return;
     const rows = feed === 'announcements' ? data.posts.map(announcementRow)
-      : data.records.map(record => requestRow(record,data.statuses,feed,feedback));
+      : data.records.map(record => requestRow(record,record.reviewStatuses || data.statuses,feed,feedback));
+    if (feed === 'training') {
+      const select = element('training-division');
+      const selected = select.value;
+      select.replaceChildren(new Option('Choose a division',''),...data.divisions.map(item=>new Option(item.name,item.id)));
+      if (data.divisions.some(item=>item.id===selected)) select.value = selected;
+    }
     list.replaceChildren(...rows);
     feedback.textContent = rows.length ? '' : emptyFeeds[feed];
   } catch (error) {
@@ -522,9 +536,19 @@ async function loadCalendar() {
   const status = element('calendar-status');
   const list = element('calendar-events');
   status.textContent = 'Checking Discord events…';
+  const next = element('next-patrol');
+  const sync = element('patrol-fleet-sync');
+  next.textContent = 'Checking the patrol schedule…';
+  sync.textContent = 'Checking your fleet sync…';
+  request('api/fivem',{signal:AbortSignal.timeout(24000)}).then(({fleetCheckedAt})=>{
+    if (version === sessionVersion) sync.textContent = fleetCheckedAt ? 'Fleet last synced ' + displayDate(fleetCheckedAt,true) : 'No current fleet sync. Join FiveM and check Fleet access.';
+  }).catch(()=>{
+    if (version === sessionVersion) sync.textContent = 'Fleet sync status is unavailable.';
+  });
   try {
-    const {events} = await request('api/calendar', {signal:AbortSignal.timeout(24000)});
+    const {events,nextPatrol:patrol} = await request('api/calendar', {signal:AbortSignal.timeout(24000)});
     if (version !== sessionVersion) return;
+    next.textContent = patrol ? 'Next patrol · ' + patrol.name + ' · ' + (patrol.active ? 'Live now' : displayDate(patrol.startsAt,true)) : 'No patrol currently scheduled in Discord.';
     list.replaceChildren(...events.map(event => {
       const row = document.createElement('li');
       const link = textNode('a', 'RSVP in Discord');
@@ -533,6 +557,77 @@ async function loadCalendar() {
       return row;
     }));
     status.textContent = events.length ? '' : 'No upcoming Discord events.';
+  } catch (error) {
+    if (version === sessionVersion) {
+      status.textContent = error.message;
+      next.textContent = 'Could not check the patrol schedule.';
+    }
+  }
+}
+
+let hubs = [];
+function renderHub() {
+  const hub = hubs.find(item=>item.id===element('hub-select').value);
+  const panel = element('hub-content');
+  panel.hidden = !hub;
+  if (!hub) return;
+  element('hub-name').textContent = hub.name;
+  element('hub-photo').hidden = !hub.image;
+  if (hub.image) element('hub-image').src = 'media/' + hub.image;
+  else element('hub-image').removeAttribute('src');
+  element('hub-station').textContent = hub.station || '';
+  element('hub-divisions').textContent = hub.divisions.length ? hub.divisions.join(' · ') : '';
+  const command = element('hub-command');
+  command.replaceChildren();
+  if (hub.command) {
+    function roster(title, people) {
+      const group = document.createElement('section');
+      group.className = 'dashboard-panel';
+      group.append(textNode('h3',title));
+      const list = document.createElement('ul');
+      list.className = 'request-list';
+      for (const person of people) {
+        const row = document.createElement('li');
+        const link = textNode('a',person.username);
+        link.href = 'https://discord.com/users/' + person.id;
+        row.append(link,textNode('p',person.rank));
+        list.append(row);
+      }
+      group.append(list);
+      if (!people.length) group.append(textNode('p','No verified command contacts.'));
+      return group;
+    }
+    if (hub.command.divisions.length || hub.command.leads.length) {
+      command.append(roster('Service command',hub.command.leads),...hub.command.divisions
+        .map(division=>roster(division.name + ' command',division.contacts)));
+    }
+  }
+  element('hub-links').replaceChildren(...hub.links.map(resource=>{
+    const row = document.createElement('li');
+    const link = textNode('a',resource.label);
+    link.href = resource.url;
+    row.append(link);
+    return row;
+  }));
+  element('hub-resource-note').textContent = hub.links.length ? '' : 'No department resources are available to your Discord account here yet.';
+  element('hub-training').hidden = !hub.training || navigation.find(link=>link.dataset.view==='training').hidden;
+}
+
+async function loadHubs() {
+  const version = sessionVersion;
+  const status = element('hub-status');
+  const select = element('hub-select');
+  status.textContent = 'Loading department resources…';
+  element('hub-content').hidden = true;
+  try {
+    const result = await request('api/department-hubs',{signal:AbortSignal.timeout(24000)});
+    if (version !== sessionVersion) return;
+    const previous = select.value;
+    hubs = result.hubs;
+    select.replaceChildren(...hubs.map(hub=>new Option(hub.name,hub.id)));
+    if (hubs.some(hub=>hub.id===previous)) select.value = previous;
+    status.textContent = '';
+    renderHub();
   } catch (error) {
     if (version === sessionVersion) status.textContent = error.message;
   }
@@ -599,6 +694,19 @@ for (const feed of communityViews) {
 element('fivem-refresh').addEventListener('click', loadFiveM);
 element('fleet-refresh').addEventListener('click', loadFleet);
 element('fleet-search').addEventListener('input', renderFleet);
+element('hub-select').addEventListener('change',renderHub);
+element('training-form').addEventListener('submit',event=>{
+  event.preventDefault();
+  const form = event.currentTarget;
+  const feedback = element('training-feedback');
+  const data = Object.fromEntries(new FormData(form));
+  handleAction(event.submitter || form.querySelector('button[type="submit"]'),feedback,async()=>{
+    const result = await post('api/training',data);
+    form.reset();
+    feedback.textContent = result.message;
+    await loadFeed('training');
+  });
+});
 element('sync').addEventListener('click', event => {
   handleAction(event.currentTarget, element('sync-feedback'), async () => {
     const version = sessionVersion;
@@ -615,7 +723,8 @@ signOut.addEventListener('click', async () => {
     await post('api/logout');
     element('role-form').reset();
     element('ticket-form').reset();
-    for (const id of ['sync-feedback','role-feedback','ticket-feedback']) element(id).textContent = '';
+    element('training-form').reset();
+    for (const id of ['sync-feedback','role-feedback','ticket-feedback','training-feedback']) element(id).textContent = '';
     showSignedOut('You’ve signed out.');
     signIn.focus();
   } catch {

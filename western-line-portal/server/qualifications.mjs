@@ -135,6 +135,47 @@ export function canManageApplication(auth,target) {
 
 const otherRoles = {id:'other-roles', name:'Other approved roles'};
 const divisions = departments.flatMap(department => department.groups);
+export const trainingDivisions = applicationTargets.filter(target =>
+  divisions.some(group => group.id === target.id && group.qualifications?.length && group.ranks?.length));
+
+export function canReviewTraining(auth, id) {
+  const target = trainingDivisions.find(item => item.id === id);
+  const group = divisions.find(item => item.id === id);
+  if (!target || !group) return false;
+  const roles = new Set(auth.member.roles);
+  return auth.leadership || serviceLeads[target.department]?.some(role => roles.has(role))
+    || (group.ranks.some(role => roles.has(role)) && group.members.some(role => roles.has(role)));
+}
+
+export function heldQualifications(roles) {
+  const known = new Set(divisions.flatMap(division => division.qualifications || []));
+  return roles.filter(role => known.has(role.id));
+}
+
+export function departmentCommand(id, members, roles) {
+  const department = departments.find(item=>item.id===id);
+  const ranks = {met:metRanks,las:lasRanks,lfb:lfbRanks}[id];
+  const leads = {
+    met:['1577104226155495504','1577104231658299468',...serviceLeads.met],
+    las:['1577104199223746682','1577104207671197786',...serviceLeads.las],
+    lfb:['1577109079233532085','1577109088033050717',...serviceLeads.lfb]
+  }[id];
+  if (!ranks) return {leads:[],divisions:[]};
+  const ranked = [...roles].sort((a,b)=>b.position-a.position);
+  const people = members.filter(member=>!member.pending && member.user && !member.user.bot && Array.isArray(member.roles));
+  function roster(required, positions) {
+    return people.flatMap(({user,roles:held})=>{
+      if (required && !held.includes(required)) return [];
+      const role = ranked.find(item=>positions.includes(item.id) && held.includes(item.id));
+      return role ? [{id:user.id,username:user.username,rank:role.name.split('|').at(-1).trim(),position:role.position}] : [];
+    }).sort((a,b)=>b.position-a.position || a.username.localeCompare(b.username));
+  }
+  return {leads:roster(null,leads),divisions:department.groups.slice(1)
+    .filter(group=>group.members || extraDivisionMembers[group.id] || group.id === 'hems')
+    .map(group=>({name:group.name,contacts:group.id === 'hems'
+      ? roster(null,['1572408508006268928','1576670226278260867'])
+      : roster((group.members || extraDivisionMembers[group.id]).at(-1),ranks)}))};
+}
 const qualificationDivisions = new Map(divisions.flatMap(division =>
   (division.qualifications || []).map(id => [id, division])
 ));

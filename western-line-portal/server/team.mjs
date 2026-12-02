@@ -11,12 +11,7 @@ const positions = [
   ['1566266578964578394','Support','staff']
 ];
 
-export function createTeamDirectory(guildPath, discord) {
-  let cached;
-  let expires = 0;
-  let pending;
-  async function load() {
-    const directory = {ownership:[],staff:[],developers:[]};
+export async function listGuildMembers(guildPath, discord) {
     const members = [];
     let after = '0';
     while (true) {
@@ -28,6 +23,16 @@ export function createTeamDirectory(guildPath, discord) {
       if (!isSnowflake(last) || BigInt(last) <= BigInt(after)) throw new Error('Discord member pagination failed');
       after = last;
     }
+    return members;
+}
+
+export function createTeamDirectory(guildPath, discord) {
+  let cached;
+  let expires = 0;
+  let pending;
+  async function load() {
+    const directory = {ownership:[],staff:[],developers:[]};
+    const members = await listGuildMembers(guildPath,discord);
     for (const [role, position, group] of positions) {
       const holders = members.filter(({user,roles,pending}) => !pending && user && !user.bot
         && isSnowflake(user.id) && typeof user.username === 'string' && roles?.includes(role));

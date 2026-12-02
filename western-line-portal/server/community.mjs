@@ -1,5 +1,6 @@
 import { guildId, isSnowflake, leaders } from './config.mjs';
-import { applicationTargets, canManageApplication, leadershipRoles } from './qualifications.mjs';
+import { applicationTargets, canManageApplication, canReviewTraining, departmentCommand, leadershipRoles, trainingDivisions } from './qualifications.mjs';
+import { listGuildMembers } from './team.mjs';
 
 const guildPath = `/guilds/${guildId}`;
 const viewChannel = 1n << 10n;
@@ -11,7 +12,20 @@ const managementRole = '1566156659204563014';
 const departments = new Map([
   ['MET', 'Metropolitan Police Service'], ['LAS', 'London Ambulance Service'], ['LFB', 'London Fire Brigade']
 ]);
+const hubResources = {
+  met:{station:'Lewisham Police Station',image:'lewisham-police-station.jpg',channels:[
+    ['MET information hub','1566163269016752138'],['MET training calendar','1566163283965382666'],['MET Command','1566165241316901047']]},
+  las:{station:'Royal Crusade Hospital',image:'royal-crusade-hospital.jpg',channels:[
+    ['LAS information hub','1566163746970280082'],['LAS training calendar','1566163762686202098'],
+    ['LAS Command','1566165920576049452'],['HEMS handbooks','1577044959809376306']]},
+  lfb:{station:'London Fire Brigade fleet',image:'vehicle-lfb-hybrid-fire-engine.jpg',channels:[
+    ['LFB information hub','1566163662777876701'],['LFB training calendar','1566163677797687478'],['LFB Command','1566165807812186174']]},
+  highways:{station:'National Highways fleet',image:'national-highways.png'},
+  civilian:{station:'Civilian roleplay',image:'station-020522.jpg',channels:[['Civilian information hub','1566476598763454565']]},
+  btp:{}, rnli:{}
+};
 const requestTypes = {
+  training: {label:'training request',statuses:['Requested','Scheduled','Signed off','Declined']},
   applications: { label: 'application', statuses: ['Submitted', 'Under review', 'Approved', 'Declined'] },
   tickets: { label: 'support request', statuses: ['Open', 'In progress', 'Closed'] }
 };
@@ -45,6 +59,8 @@ export function canReadChannel(auth, guild, roles, channel) {
 export function createCommunity(config, discord, HttpError) {
   const cooldown = new Map();
   let applicationWrites = Promise.resolve();
+  let hubRoster;
+  let hubRosterExpires = 0;
   const prefix = 'TWL application setting ';
 
   async function audit(auth, action, result) {
@@ -101,6 +117,40 @@ export function createCommunity(config, discord, HttpError) {
     })};
   }
 
+  async function applicationStatus() {
+    const {records} = await applicationRecords();
+    return {departments:applicationTargets.filter(target=>target.id===target.department).map(target=>{
+      const entry=records.get(target.id);
+      return {id:target.id,open:Boolean(entry?.open && safeLink(entry.url))};
+    })};
+  }
+
+  async function departmentHubs(auth) {
+    if (Date.now() >= hubRosterExpires) {
+      hubRosterExpires = Date.now() + 60_000;
+      hubRoster = listGuildMembers(guildPath,discord).catch(() => {
+        hubRosterExpires = 0;
+        return null;
+      });
+    }
+    const [guild,roles,channels,members] = await Promise.all([
+      discord(guildPath),discord(`${guildPath}/roles`),discord(`${guildPath}/channels`),hubRoster
+    ]);
+    if (!guild || !Array.isArray(roles) || !Array.isArray(channels)) throw new HttpError(502,'Could not load department resources.');
+    const byId = new Map(channels.map(channel=>[channel.id,channel]));
+    return {hubs:applicationTargets.filter(item=>item.id===item.department).map(({id,name})=>{
+      const {station,image,channels:links=[]} = hubResources[id] || {};
+      return {id,name,station,image,
+        command:members ? departmentCommand(id,members,roles) : null,
+        divisions:applicationTargets.filter(item=>item.department===id && item.id!==id).map(item=>item.name),
+        training:trainingDivisions.some(item=>item.department===id),
+        links:links.flatMap(([label,channelId])=>{
+          const channel=byId.get(channelId);
+          return channel && canReadChannel(auth,guild,roles,channel) ? [{label,url:`https://discord.com/channels/${guildId}/${channelId}`}] : [];
+        })};
+    })};
+  }
+
   function updateApplication(auth,data) {
     const target = applicationTargets.find(item => item.id === data.id);
     if (!target || typeof data.open !== 'boolean') throw new HttpError(400,'Select an application and status.');
@@ -154,13 +204,19 @@ export function createCommunity(config, discord, HttpError) {
     const requester = typeof marker === 'string' && marker.startsWith(prefix) ? marker.slice(prefix.length) : '';
     const status = embed?.fields?.find(field => field.name === 'Status')?.value;
     if (!isSnowflake(requester) || !requestTypes[kind].statuses.includes(status)) return null;
-    return { id: message.id, subject: embed.title, detail: embed.description, status, requester, date: message.timestamp };
+    const record = { id: message.id, subject: embed.title, detail: embed.description, status, requester, date: message.timestamp };
+    if (kind === 'training') {
+      record.division = embed.fields.find(field=>field.name==='Division')?.value;
+      record.signOff = embed.fields.find(field=>field.name==='Sign-off')?.value;
+    }
+    return record;
   }
 
   async function submit(auth, kind, data) {
     const { label, statuses } = requestTypes[kind];
     const detail = typeof data.message === 'string' ? data.message.trim() : '';
-    const subject = kind === 'applications' ? departments.get(data.department)
+    const training = kind === 'training' ? trainingDivisions.find(item=>item.id===data.division) : undefined;
+    const subject = kind === 'training' ? training?.name : kind === 'applications' ? departments.get(data.department)
       : typeof data.subject === 'string' ? data.subject.trim() : '';
     if (!subject || subject.length < 5 || subject.length > 90 || detail.length < 30 || detail.length > 1000) {
       throw new HttpError(400, 'Select a department or enter a subject, and write 30 to 1,000 characters.');
@@ -179,7 +235,7 @@ export function createCommunity(config, discord, HttpError) {
           allowed_mentions: { parse: [] },
           content: `**Western Line portal ${label}**\n${kind === 'applications' ? 'Department: ' + subject + '\n' : ''}Requester Discord ID: ${auth.id}`,
           embeds: [{
-            title: subject, description: clean, fields: [{name:'Status',value:statuses[0]}],
+            title: subject, description: clean, fields: [{name:'Status',value:statuses[0]}, ...(training ? [{name:'Division',value:training.id}] : [])],
             footer: {text:`Western Line portal | ${kind} | ${auth.id}`}
           }]
         }
@@ -196,6 +252,11 @@ export function createCommunity(config, discord, HttpError) {
     const path = await reviewChannel();
     const messages = await discord(`${path}?limit=100`);
     if (!Array.isArray(messages)) throw new HttpError(502, 'Could not read the review queue.');
+    if (kind === 'training') return {divisions:trainingDivisions.map(({id,name})=>({id,name})),statuses:[],records:
+      messages.map(message=>recordFrom(message,kind)).filter(Boolean).flatMap(record=>{
+        const reviewer = record.requester !== auth.id && canReviewTraining(auth,record.division);
+        return reviewer || record.requester === auth.id ? [{...record,reviewStatuses:reviewer && !record.signOff ? requestTypes.training.statuses : []}] : [];
+      })};
     return {
       records: messages.map(message => recordFrom(message, kind)).filter(record => record && (record.requester === auth.id || auth.leadership)),
       statuses: auth.leadership ? requestTypes[kind].statuses : []
@@ -203,17 +264,27 @@ export function createCommunity(config, discord, HttpError) {
   }
 
   async function review(auth, kind, data) {
-    if (!auth.leadership) throw new HttpError(403, 'Only Western Line leadership can review submissions.');
+    if (kind !== 'training' && !auth.leadership) throw new HttpError(403, 'Only Western Line leadership can review submissions.');
     if (!isSnowflake(data.id) || !requestTypes[kind].statuses.includes(data.status)) {
       throw new HttpError(400, 'Select a valid request and status.');
     }
     const path = `${await reviewChannel()}/${data.id}`;
     const message = await discord(path);
-    if (!recordFrom(message, kind)) throw new HttpError(404, 'This portal request could not be found.');
+    const record = recordFrom(message, kind);
+    if (!record) throw new HttpError(404, 'This portal request could not be found.');
+    if (kind === 'training' && (record.requester === auth.id || !canReviewTraining(auth,record.division))) {
+      throw new HttpError(403,'Only an eligible reviewer for this division can update this training request.');
+    }
+    if (kind === 'training' && record.signOff) throw new HttpError(409,'This training sign-off was already recorded.');
     const { title, description, footer } = message.embeds[0];
+    const fields = [{name:'Status',value:data.status}];
+    if (kind === 'training') {
+      fields.push({name:'Division',value:record.division});
+      if (data.status === 'Signed off') fields.push({name:'Sign-off',value:`${new Date().toISOString().slice(0,10)} · Discord ID ${auth.id}`});
+    }
     const updated = await discord(path, {
       method: 'PATCH',
-      body: {embeds:[{title,description,footer:{text:footer.text},fields:[{name:'Status',value:data.status}]}],allowed_mentions:{parse:[]}}
+      body: {embeds:[{title,description,footer:{text:footer.text},fields}],allowed_mentions:{parse:[]}}
     });
     if (!updated) throw new HttpError(404, 'This portal request could not be found.');
     return {message:'Status updated.'};
@@ -260,13 +331,15 @@ export function createCommunity(config, discord, HttpError) {
         };
       }
     }
-    return {events:upcoming.filter(canView)
-      .sort((a,b) => Date.parse(a.scheduled_start_time) - Date.parse(b.scheduled_start_time))
-      .slice(0,8).map(event => ({
-        name:event.name, startsAt:event.scheduled_start_time, active:event.status === 2,
-        url:`https://discord.com/events/${guildId}/${event.id}`
-      }))};
+    const visible = upcoming.filter(canView)
+      .sort((a,b) => Date.parse(a.scheduled_start_time) - Date.parse(b.scheduled_start_time));
+    const present = event => ({
+      name:event.name, startsAt:event.scheduled_start_time, active:event.status === 2,
+      url:`https://discord.com/events/${guildId}/${event.id}`
+    });
+    const patrol = visible.find(event=>/\bpatrol\b/i.test(event.name));
+    return {events:visible.slice(0,8).map(present),nextPatrol:patrol ? present(patrol) : null};
   }
 
-  return {submit, list, review, announcements, calendar, applicationOptions, updateApplication, audit};
+  return {submit, list, review, announcements, calendar, applicationOptions, applicationStatus, departmentHubs, updateApplication, audit};
 }

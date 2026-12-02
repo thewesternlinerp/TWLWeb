@@ -7,7 +7,7 @@ import { guildId, isSnowflake, openSeal, readConfig, seal } from './config.mjs';
 import { createCommunity } from './community.mjs';
 import { createFiveMBridge } from './fivem.mjs';
 import { createTeamDirectory } from './team.mjs';
-import { leadershipRoles, roleAccess, roleDepartments } from './qualifications.mjs';
+import { heldQualifications, leadershipRoles, roleAccess, roleDepartments } from './qualifications.mjs';
 
 const discordApi = 'https://discord.com/api/v10';
 const discordUserAgent = 'DiscordBot (https://github.com/thewesternlinerp/TWLWeb, 1.0.0)';
@@ -180,6 +180,7 @@ export function createHandler(config, fetchDiscord = fetch) {
         avatarUrl:user.avatar && /^[a-z0-9_]+$/i.test(user.avatar) ? `https://cdn.discordapp.com/avatars/${auth.id}/${user.avatar}.webp?size=96` : null },
       roles:roles.filter(role => auth.member.roles.includes(role.id) && role.id !== guildId).map(present),
       manageableRoles,
+      qualifications:heldQualifications(roles.filter(role=>auth.member.roles.includes(role.id))).map(present),
       roleDepartments:roleDepartments(auth.leadership,manageableRoles),
       applicationsEnabled:Boolean(config.applicationsChannel),
       announcementsEnabled:Boolean(config.announcementsChannel),
@@ -227,6 +228,10 @@ export function createHandler(config, fetchDiscord = fetch) {
         response.setHeader('Access-Control-Allow-Origin','https://thewesternlinerp.github.io');
         return reply(response,200,await teamDirectory());
       }
+      if (request.method === 'GET' && pathname === '/api/application-status') {
+        response.setHeader('Access-Control-Allow-Origin','https://thewesternlinerp.github.io');
+        return reply(response,200,await community.applicationStatus());
+      }
       if (request.method === 'GET' && pathname === '/auth/discord') return begin(response,searchParams);
       if (request.method === 'GET' && pathname === '/auth/callback') return callback(request,response,searchParams);
       if (request.method === 'POST' && pathname === '/api/logout') {
@@ -237,7 +242,7 @@ export function createHandler(config, fetchDiscord = fetch) {
       if (request.method === 'GET' && pathname === '/api/me') return reply(response,200,await profile(await authenticate(request)));
       if (request.method === 'GET' && pathname === '/api/fivem') {
         const auth = await authenticate(request);
-        return reply(response,200,fivem.profile(auth.id));
+        return reply(response,200,{...fivem.profile(auth.id),fleetCheckedAt:fivem.fleet(auth.id).snapshot?.observedAt || null});
       }
       if (request.method === 'POST' && pathname === '/api/fivem/sync') {
         fivem.verify(request.headers.authorization);
@@ -257,6 +262,9 @@ export function createHandler(config, fetchDiscord = fetch) {
       if (request.method === 'GET' && pathname === '/api/calendar') {
         return reply(response,200,await community.calendar(await authenticate(request)));
       }
+      if (request.method === 'GET' && pathname === '/api/department-hubs') {
+        return reply(response,200,await community.departmentHubs(await authenticate(request)));
+      }
       if (pathname === '/api/application-options') {
         if (request.method === 'GET') return reply(response,200,await community.applicationOptions(await authenticate(request)));
         if (request.method === 'POST') {
@@ -264,7 +272,7 @@ export function createHandler(config, fetchDiscord = fetch) {
           return reply(response,200,await community.updateApplication(await authenticate(request),data));
         }
       }
-      const requestRoute = pathname.match(/^\/api\/(applications|tickets)(\/review)?$/);
+      const requestRoute = pathname.match(/^\/api\/(applications|tickets|training)(\/review)?$/);
       if (requestRoute) {
         const [,kind,review] = requestRoute;
         if (request.method === 'GET' && !review) return reply(response,200,await community.list(await authenticate(request),kind));
@@ -272,7 +280,7 @@ export function createHandler(config, fetchDiscord = fetch) {
           const data = await jsonInput(request,config);
           const auth = await authenticate(request);
           const result = review ? await community.review(auth,kind,data) : await community.submit(auth,kind,data);
-          const requestLabel = kind === 'tickets' ? 'support ticket' : 'application';
+          const requestLabel = kind === 'tickets' ? 'support ticket' : kind === 'training' ? 'training request' : 'application';
           const action = review ? `Updated ${requestLabel} ${data.id} to ${data.status}.` : `Submitted a ${requestLabel}.`;
           return reply(response,200,await community.audit(auth,action,result));
         }

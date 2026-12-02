@@ -17,6 +17,9 @@ dialog{border:1px solid #ffffff45;border-radius:12px;background:#111a29;color:wh
 .site-theme{min-height:39px;padding:.35rem .55rem;border:1px solid #ffffff65;border-radius:7px;background:#181c32;color:#fff;font-size:.8rem;font-weight:650;max-width:100%}
 .dept{text-decoration:none;color:inherit}
 .dept:hover{border-color:var(--red-dark)}
+.dept .application-state{display:inline-block;margin-top:.6rem;padding:.16rem .45rem;border-radius:5px;background:#f0ded9;color:#552019}
+.dept .application-state[data-state="open"]{background:#d8eedf;color:#16462c}
+.dept .application-state[data-state="unknown"]{background:#e9e7e0;color:#3f403d}
 .team-directory main>section+section{margin-top:2.75rem}
 .team-directory h1{font-size:clamp(2.6rem,7vw,5rem)}
 .team-directory section>h2{margin-bottom:1rem}

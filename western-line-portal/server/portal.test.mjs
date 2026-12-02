@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { readConfig, guildId } from './config.mjs';
 import { createHandler } from './index.mjs';
-import { applicationTargets, canManageApplication, roleAccess } from './qualifications.mjs';
+import { applicationTargets, canManageApplication, departmentCommand, roleAccess } from './qualifications.mjs';
 
 const leader = '703990442894688356';
 const member = '123450000000000001';
@@ -249,6 +249,9 @@ test('Discord authentication, division qualifications, community reviews and Fiv
   assert.equal((await option()).url,undefined);
   assert.equal((await post('/api/application-options',leaderSession,{id:'met',open:true})).status,200);
   assert.equal((await option()).url,applicationLink);
+  const publicStatus = await (await get('/api/application-status')).json();
+  assert.deepEqual(publicStatus.departments.find(dept=>dept.id==='met'),{id:'met',open:true});
+  assert.ok(!JSON.stringify(publicStatus).includes(applicationLink));
   assert.equal((await post('/api/application-options',leaderSession,{id:'met',open:false})).status,200);
   assert.equal((await option()).url,undefined);
   assert.ok(audits.some(log=>log.content.includes('Closed applications for Metropolitan Police Service')));
@@ -259,6 +262,18 @@ test('Discord authentication, division qualifications, community reviews and Fiv
 
   const supervisorSession = session(await login(supervisor));
   const developerSession = session(await login(developer));
+  assert.equal((await post('/api/training',memberSession,{division:'erpt',message:'I would like training and can attend this weekend.'})).status,200);
+  const trainingList = async cookie => (await (await get('/api/training',cookie)).json()).records;
+  const [request] = await trainingList(supervisorSession);
+  assert.equal(request.division,'erpt');
+  assert.ok(request.reviewStatuses.includes('Signed off'));
+  assert.deepEqual((await trainingList(memberSession))[0].reviewStatuses,[]);
+  assert.equal((await post('/api/training/review',memberSession,{id:request.id,status:'Signed off'})).status,403);
+  assert.equal((await post('/api/training/review',supervisorSession,{id:request.id,status:'Signed off'})).status,200);
+  assert.ok((await trainingList(memberSession))[0].signOff.includes(supervisor));
+  assert.equal((await post('/api/training/review',supervisorSession,{id:request.id,status:'Declined'})).status,409);
+  const hubs = await (await get('/api/department-hubs',memberSession)).json();
+  assert.equal(hubs.hubs.length,7);
   assert.equal((await (await get('/api/me',developerSession)).json()).leadership,true);
   assert.equal((await (await get('/api/tickets',developerSession)).json()).records.length,2);
   const supervisorProfile = await (await get('/api/me',supervisorSession)).json();
@@ -345,4 +360,18 @@ test('application command and service assignment scopes', () => {
   assert.ok(roleAccess(lasLead,{id:'1566151585590157564'},new Set()));
   assert.equal(roleAccess(lasLead,{id:rtpcQualification},new Set()),null);
   assert.equal(roleAccess(lasLead,{id:'1566156216265211914'},new Set()),null);
+});
+
+test('hub contacts require rank and the specific division command role', () => {
+  const rank = {id:sergeantRole,name:'MPS | Sergeant',position:194};
+  const silver = {id:'1577104231658299468',name:'MET | Silver Command',position:201};
+  const memberItem = (id,username,roles) => ({user:{id,username},roles});
+  const roster = departmentCommand('met',[
+    memberItem(member,'rank-only',[rank.id,erptRole]),
+    memberItem(supervisor,'erpt-command',[rank.id,'1566282684437766267']),
+    memberItem(leader,'chief',[silver.id])
+  ],[rank,silver]);
+  assert.deepEqual(roster.leads.map(person=>person.username),['chief']);
+  assert.deepEqual(roster.divisions.find(division=>division.name.startsWith('ERPT')).contacts.map(person=>[person.username,person.rank]),
+    [['erpt-command','Sergeant']]);
 });
