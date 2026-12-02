@@ -23,6 +23,9 @@ let managementRoles = [];
 let activeRoleDepartment = '';
 let activeRoleGroup = '';
 let applicationOptionsRequest;
+let preferredHub = '';
+let leadDashboardRequest;
+let recruitRequest;
 const emptyFeeds = {
   training: 'No training requests or sign-offs yet.',
   applications: 'No recent applications.',
@@ -74,13 +77,16 @@ function setMenuOpen(open) {
 
 function setViewAccess(available) {
   for (const link of navigation) link.hidden = !available.has(link.dataset.view);
-  for (const view of ['profile','fivem','applications','role-management']) {
+  for (const view of ['profile','fivem','applications','role-management','my-division']) {
     element(`overview-${view}`).hidden = !available.has(view);
   }
   element('overview-discord').hidden = available.has('profile');
 }
 
 function showView(requested = location.hash.slice(1), moveFocus = false) {
+  const hub = requested.match(/^hub-(met|las|lfb|highways|civilian|btp|rnli)(?:\/[a-z0-9-]+)?$/)?.[1];
+  if (hub) preferredHub = hub;
+  if (hub) requested = 'department-hubs';
   const selected = navigation.find(link => link.dataset.view === requested && !link.hidden) || navigation[0];
   const previous = currentView;
   currentView = selected.dataset.view;
@@ -92,7 +98,9 @@ function showView(requested = location.hash.slice(1), moveFocus = false) {
   element('current-view').textContent = selected.textContent;
   if (communityViews.has(currentView) && previous !== currentView) loadFeed(currentView);
   if (currentView === 'applications' && previous !== currentView) loadApplicationOptions();
-  if (currentView === 'department-hubs' && previous !== currentView) loadHubs();
+  if (currentView === 'department-hubs' && (previous !== currentView || hub)) loadHubs();
+  if (currentView === 'my-division' && previous !== currentView) loadRecruitProgress();
+  if (currentView === 'division-lead' && previous !== currentView) loadLeadDashboard();
   if (currentView === 'overview' && previous !== currentView && memberId) loadCalendar();
   if (currentView === 'fivem' && previous !== currentView) {
     loadFiveM();
@@ -198,7 +206,7 @@ function populate(member) {
   element('role-management-help').textContent = leadership
     ? 'Add or remove an approved Discord role for a Western Line member.'
     : 'Add or remove a qualification for another member of your division.';
-  const available = new Set(['overview', 'profile', 'fivem', 'department-hubs']);
+  const available = new Set(['overview', 'profile', 'fivem', 'department-hubs','my-division']);
   if (applicationsEnabled) {
     available.add('applications');
     available.add('tickets');
@@ -206,7 +214,9 @@ function populate(member) {
   }
   if (announcementsEnabled) available.add('announcements');
   if (roleDepartments?.length) available.add('role-management');
+  if (member.development?.leadScopes.length && applicationsEnabled) available.add('division-lead');
   setViewAccess(available);
+  renderDevelopment(member.development, applicationsEnabled);
   element('guest-sign-in').hidden = true;
   element('overview-calendar').hidden = false;
   element('overview-account').hidden = false;
@@ -229,6 +239,7 @@ function showSignedOut(message, reason) {
   element('fivem-details').hidden = true;
   element('fivem-cad-list').replaceChildren();
   element('fivem-bridge-status').textContent = '';
+  element('fivem-fleet-freshness').textContent = '';
   element('fivem-status').textContent = '';
   fleetRows = [];
   element('fleet-search').value = '';
@@ -239,6 +250,14 @@ function showSignedOut(message, reason) {
   element('calendar-events').replaceChildren();
   element('hub-content').hidden = true;
   element('hub-select').replaceChildren();
+  preferredHub = '';
+  element('my-division-links').replaceChildren();
+  element('division-training-progress').replaceChildren();
+  element('division-lead-scope').textContent = '';
+  for (const key of ['requests','applications','events']) {
+    element('lead-' + key).replaceChildren();
+    element('lead-' + key + '-status').textContent = '';
+  }
   element('training-qualifications').textContent = '';
   element('application-options').replaceChildren();
   element('application-options-status').textContent = '';
@@ -482,13 +501,15 @@ async function loadFiveM() {
   button.disabled = true;
   details.hidden = true;
   bridgeStatus.textContent = 'Checking the FiveM connection…';
+  element('fivem-fleet-freshness').textContent = '';
   message.textContent = '';
   try {
-    const {configured,connected,lastSyncAt,player} = await request('api/fivem', { signal: AbortSignal.timeout(24000) });
+    const {configured,connected,lastSyncAt,player,fleetCheckedAt,fleetCurrent} = await request('api/fivem', { signal: AbortSignal.timeout(24000) });
     if (fivemRequest !== ticket || version !== sessionVersion) return;
     bridgeStatus.textContent = connected ? 'FiveM connected. Last sync ' + displayDate(lastSyncAt, true) + '.'
       : lastSyncAt ? 'No recent FiveM sync. Last update ' + displayDate(lastSyncAt, true) + '.'
       : configured ? 'Waiting for a sync from the FiveM server.' : 'The FiveM bridge needs to be configured.';
+    element('fivem-fleet-freshness').textContent = fleetSyncLabel(fleetCheckedAt,fleetCurrent);
     if (!player) {
       if (connected) message.textContent = 'Join FiveM with this Discord account to sync your activity.';
       return;
@@ -540,8 +561,8 @@ async function loadCalendar() {
   const sync = element('patrol-fleet-sync');
   next.textContent = 'Checking the patrol schedule…';
   sync.textContent = 'Checking your fleet sync…';
-  request('api/fivem',{signal:AbortSignal.timeout(24000)}).then(({fleetCheckedAt})=>{
-    if (version === sessionVersion) sync.textContent = fleetCheckedAt ? 'Fleet last synced ' + displayDate(fleetCheckedAt,true) : 'No current fleet sync. Join FiveM and check Fleet access.';
+  request('api/fivem',{signal:AbortSignal.timeout(24000)}).then(({fleetCheckedAt,fleetCurrent})=>{
+    if (version === sessionVersion) sync.textContent = fleetSyncLabel(fleetCheckedAt,fleetCurrent);
   }).catch(()=>{
     if (version === sessionVersion) sync.textContent = 'Fleet sync status is unavailable.';
   });
@@ -565,6 +586,105 @@ async function loadCalendar() {
   }
 }
 
+function fleetSyncLabel(last,current) {
+  if (current) return 'Fleet access is current. Last synced ' + displayDate(last,true) + '.';
+  if (last) return 'Fleet access needs a fresh sync. Last received ' + displayDate(last,true) + '.';
+  return 'No recent fleet data for this account. Join FiveM to sync your access.';
+}
+
+function renderDevelopment(development, trainingAvailable) {
+  const {memberships=[],trainingPlan=[],leadScopes=[]} = development || {};
+  element('my-division-links').replaceChildren(...memberships.map(item=>{
+    const row = document.createElement('li');
+    const link = textNode('a',item.name);
+    link.href = '#hub-' + item.department + (item.id === item.department ? '' : '/' + item.id);
+    row.append(link);
+    return row;
+  }));
+  if (!preferredHub) preferredHub = memberships[0]?.department || '';
+  element('my-division-empty').textContent = memberships.length ? '' : 'No matching division role yet. Browse Department Hubs to see your options.';
+  element('recruit-membership').textContent = memberships.length ? 'Department or division role verified.' : 'No department role verified yet.';
+  for (const id of ['recruit-applications','recruit-training','division-training-request']) {
+    element(id).href = trainingAvailable ? (id === 'recruit-applications' ? '#applications' : '#training') : discordSupportHref;
+  }
+  const plans = trainingPlan.filter(plan=>plan.qualifications.length).map(plan=>{
+    const group = document.createElement('section');
+    const held = plan.qualifications.filter(item=>item.held).length;
+    group.append(textNode('h3',plan.name),textNode('p',held + ' of ' + plan.qualifications.length + ' tracked qualifications held'));
+    const list = document.createElement('ul');
+    list.className = 'request-list';
+    for (const qualification of plan.qualifications) {
+      const row = document.createElement('li');
+      row.append(document.createTextNode(qualification.name + ' '),
+        textNode('span',qualification.held ? 'Held' : 'Available to train','request-status'));
+      list.append(row);
+    }
+    group.append(list);
+    return group;
+  });
+  element('division-training-progress').replaceChildren(...(plans.length ? plans : [textNode('p','No tracked qualification plan for your current division roles.')]));
+  const primary = leadScopes.filter(scope=>scope.id===scope.department);
+  element('division-lead-scope').textContent = primary.length
+    ? primary.map(scope=>scope.name).join(' · ') : leadScopes.map(scope=>scope.name).join(' · ');
+}
+
+async function loadRecruitProgress() {
+  const version = sessionVersion;
+  const ticket = Symbol('recruit');
+  recruitRequest = ticket;
+  const induction = element('recruit-induction');
+  const activity = element('recruit-fivem');
+  induction.textContent = 'Checking training records…';
+  activity.textContent = 'Checking FiveM activity…';
+  const results = await Promise.allSettled([
+    request('api/training',{signal:AbortSignal.timeout(24000)}),request('api/fivem',{signal:AbortSignal.timeout(24000)})
+  ]);
+  if (version !== sessionVersion || recruitRequest !== ticket) return;
+  const [training,fivem] = results;
+  if (training.status === 'fulfilled') {
+    const records = training.value.records.filter(record=>record.requester === memberId);
+    induction.textContent = records.some(record=>record.signOff) ? 'A training sign-off is recorded. Check your induction with your division.'
+      : records.some(record=>['Requested','Scheduled'].includes(record.status)) ? 'Training request in progress.' : 'No training request recorded yet.';
+  } else induction.textContent = 'Training records are unavailable.';
+  activity.textContent = fivem.status !== 'fulfilled' ? 'FiveM activity is unavailable.' : fivem.value.player
+    ? 'Linked FiveM activity detected.' : 'No recent linked FiveM activity.';
+}
+
+async function loadLeadDashboard() {
+  const version = sessionVersion;
+  const ticket = Symbol('lead-dashboard');
+  leadDashboardRequest = ticket;
+  const button = element('division-lead-refresh');
+  button.disabled = true;
+  const feeds = {requests:'No pending training requests.',applications:'No applications open in your scope.',events:'No upcoming Discord sessions tagged for your scope.'};
+  for (const key of Object.keys(feeds)) element('lead-' + key + '-status').textContent = 'Loading…';
+  try {
+    const data = await request('api/lead-dashboard',{signal:AbortSignal.timeout(24000)});
+    if (version !== sessionVersion || leadDashboardRequest !== ticket) return;
+    for (const [key,empty] of Object.entries(feeds)) {
+      const entries = data[key];
+      element('lead-' + key + '-status').textContent = entries ? (entries.length ? '' : empty) : 'Could not load this list.';
+      element('lead-' + key).replaceChildren(...(entries || []).map(item=>{
+        const row = document.createElement('li');
+        const link = textNode('a',item.subject || item.name);
+        link.href = key === 'events' ? item.url : key === 'applications' ? '#applications' : '#training';
+        row.append(link);
+        if (item.startsAt || item.status) row.append(textNode('p',item.startsAt ? displayDate(item.startsAt,true) : item.status));
+        return row;
+      }));
+    }
+  } catch (error) {
+    if (version === sessionVersion && leadDashboardRequest === ticket) {
+      for (const key of Object.keys(feeds)) {
+        element('lead-' + key).replaceChildren();
+        element('lead-' + key + '-status').textContent = error.message;
+      }
+    }
+  } finally {
+    if (leadDashboardRequest === ticket) button.disabled = false;
+  }
+}
+
 let hubs = [];
 function renderHub() {
   const hub = hubs.find(item=>item.id===element('hub-select').value);
@@ -580,9 +700,10 @@ function renderHub() {
   const command = element('hub-command');
   command.replaceChildren();
   if (hub.command) {
-    function roster(title, people) {
+    function roster(title, people, id) {
       const group = document.createElement('section');
       group.className = 'dashboard-panel';
+      if (id) group.id = 'hub-command-' + id;
       group.append(textNode('h3',title));
       const list = document.createElement('ul');
       list.className = 'request-list';
@@ -599,7 +720,7 @@ function renderHub() {
     }
     if (hub.command.divisions.length || hub.command.leads.length) {
       command.append(roster('Service command',hub.command.leads),...hub.command.divisions
-        .map(division=>roster(division.name + ' command',division.contacts)));
+        .map(division=>roster(division.name + ' command',division.contacts,division.id)));
     }
   }
   element('hub-links').replaceChildren(...hub.links.map(resource=>{
@@ -611,6 +732,8 @@ function renderHub() {
   }));
   element('hub-resource-note').textContent = hub.links.length ? '' : 'No department resources are available to your Discord account here yet.';
   element('hub-training').hidden = !hub.training || navigation.find(link=>link.dataset.view==='training').hidden;
+  const target = location.hash.match(/^#hub-[a-z]+\/([a-z0-9-]+)$/)?.[1];
+  if (target) element('hub-command-' + target)?.scrollIntoView({block:'start'});
 }
 
 async function loadHubs() {
@@ -622,7 +745,7 @@ async function loadHubs() {
   try {
     const result = await request('api/department-hubs',{signal:AbortSignal.timeout(24000)});
     if (version !== sessionVersion) return;
-    const previous = select.value;
+    const previous = preferredHub || select.value;
     hubs = result.hubs;
     select.replaceChildren(...hubs.map(hub=>new Option(hub.name,hub.id)));
     if (hubs.some(hub=>hub.id===previous)) select.value = previous;
@@ -694,7 +817,11 @@ for (const feed of communityViews) {
 element('fivem-refresh').addEventListener('click', loadFiveM);
 element('fleet-refresh').addEventListener('click', loadFleet);
 element('fleet-search').addEventListener('input', renderFleet);
-element('hub-select').addEventListener('change',renderHub);
+element('hub-select').addEventListener('change',event=>{
+  preferredHub = event.currentTarget.value;
+  renderHub();
+});
+element('division-lead-refresh').addEventListener('click',loadLeadDashboard);
 element('training-form').addEventListener('submit',event=>{
   event.preventDefault();
   const form = event.currentTarget;

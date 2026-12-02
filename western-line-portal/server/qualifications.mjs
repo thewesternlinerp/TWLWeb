@@ -152,6 +152,43 @@ export function heldQualifications(roles) {
   return roles.filter(role => known.has(role.id));
 }
 
+export function memberDevelopment(auth, roles) {
+  const held = new Set(auth.member.roles);
+  const roleNames = new Map(roles.map(role=>[role.id,role.name]));
+  const memberships = [];
+  const trainingPlan = [];
+  const leadScopes = [];
+  for (const department of departments) {
+    const primary = applicationTargets.find(target=>target.id===department.id);
+    const serviceLead = auth.leadership || serviceLeads[department.id]?.some(id=>held.has(id))
+      || (department.id === 'met' && [...held].some(id=>metApplicationCommand.has(id)))
+      || (department.id === 'lfb' && held.has('1577109088033050717'));
+    if (serviceLead) leadScopes.push({id:primary.id,department:primary.id,name:primary.name});
+    let divisionsJoined = 0;
+    for (const group of department.groups.slice(1)) {
+      const target = applicationTargets.find(item=>item.id===group.id);
+      const membershipRoles = group.id === 'hems'
+        ? ['1572408508006268928','1576670226278260867','1576688441121312899','1576688444887797810','1576688444330082466','1576676540392149072','1576688448960729150','1576688449577295943','1576688809272414329','1576688811864498316']
+        : target.members;
+      const {id,name} = target;
+      const entry = {id,department:department.id,name};
+      if (membershipRoles.some(role=>held.has(role))) {
+        memberships.push(entry);
+        divisionsJoined += 1;
+        if (group.qualifications?.length) trainingPlan.push({...entry,qualifications:group.qualifications
+          .filter(role=>roleNames.has(role)).map(role=>({name:roleNames.get(role),held:held.has(role)}))});
+      }
+      const divisionCommand = group.id === 'hems' ? membershipRoles.slice(0,2).some(role=>held.has(role))
+        : held.has(target.members.at(-1)) && (canReviewTraining(auth,id) || canManageApplication(auth,target));
+      if (serviceLead || divisionCommand) leadScopes.push(entry);
+    }
+    if (!divisionsJoined && department.groups[0].roles?.some(role=>held.has(role))) {
+      memberships.push({id:primary.id,department:primary.id,name:primary.name});
+    }
+  }
+  return {memberships,trainingPlan,leadScopes};
+}
+
 export function departmentCommand(id, members, roles) {
   const department = departments.find(item=>item.id===id);
   const ranks = {met:metRanks,las:lasRanks,lfb:lfbRanks}[id];
@@ -174,7 +211,7 @@ export function departmentCommand(id, members, roles) {
   }
   return {leads:roster(null,leads),divisions:department.groups.slice(1)
     .filter(group=>group.members || extraDivisionMembers[group.id] || group.id === 'hems')
-    .map(group=>({name:group.name,contacts:roster(group.id === 'hems'
+    .map(group=>({id:group.id,name:group.name,contacts:roster(group.id === 'hems'
       ? ['1572408508006268928','1576670226278260867']
       : [(group.members || extraDivisionMembers[group.id]).at(-1)],ranks,true)}))};
 }

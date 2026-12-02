@@ -111,7 +111,8 @@ export function createFiveMBridge(secret, HttpError) {
   function fleet(discordId) {
     const online = profile(discordId).player?.online === true;
     const data = fleets.get(discordId);
-    return {online, snapshot:online && data && Date.now() - data.observedAt < activityMs ? data : null};
+    return {online, lastSyncAt:data?.observedAt || null,
+      snapshot:online && data && Date.now() - data.observedAt < activityMs ? data : null};
   }
 
   return { verify, accept, profile, fleet, acceptFleet };

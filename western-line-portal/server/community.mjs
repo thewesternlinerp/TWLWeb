@@ -1,5 +1,5 @@
 import { guildId, isSnowflake, leaders } from './config.mjs';
-import { applicationTargets, canManageApplication, canReviewTraining, departmentCommand, leadershipRoles, trainingDivisions } from './qualifications.mjs';
+import { applicationTargets, canManageApplication, canReviewTraining, departmentCommand, leadershipRoles, memberDevelopment, trainingDivisions } from './qualifications.mjs';
 import { listGuildMembers } from './team.mjs';
 
 const guildPath = `/guilds/${guildId}`;
@@ -149,6 +149,28 @@ export function createCommunity(config, discord, HttpError) {
           return channel && canReadChannel(auth,guild,roles,channel) ? [{label,url:`https://discord.com/channels/${guildId}/${channelId}`}] : [];
         })};
     })};
+  }
+
+  async function leadDashboard(auth) {
+    const {leadScopes} = memberDevelopment(auth,[]);
+    if (!leadScopes.length) throw new HttpError(403,'Division or service command access is required.');
+    const scopeIds = new Set(leadScopes.map(scope=>scope.id));
+    const [training,applications,schedule] = await Promise.allSettled([
+      list(auth,'training'),applicationOptions(auth),calendar(auth)
+    ]);
+    const terms = new Set(leadScopes.flatMap(({id,name})=>[id.replace(/-/g,' '),name.split(' — ')[0].toLowerCase()]));
+    return {
+      requests:training.status==='fulfilled' ? training.value.records
+        .filter(record=>scopeIds.has(record.division) && record.reviewStatuses?.length && ['Requested','Scheduled'].includes(record.status))
+        .map(({id,subject,status,date,division})=>({id,subject,status,date,division})) : null,
+      applications:applications.status==='fulfilled' ? applications.value.options
+        .filter(option=>scopeIds.has(option.id) && option.open)
+        .map(({id,name})=>({id,name})) : null,
+      events:schedule.status==='fulfilled' ? schedule.value.events.filter(event=>{
+        const words = (' ' + event.name.toLowerCase().replace(/[^a-z0-9]+/g,' ') + ' ');
+        return [...terms].some(term=>words.includes(' ' + term + ' '));
+      }) : null
+    };
   }
 
   function updateApplication(auth,data) {
@@ -341,5 +363,5 @@ export function createCommunity(config, discord, HttpError) {
     return {events:visible.slice(0,8).map(present),nextPatrol:patrol ? present(patrol) : null};
   }
 
-  return {submit, list, review, announcements, calendar, applicationOptions, applicationStatus, departmentHubs, updateApplication, audit};
+  return {submit, list, review, announcements, calendar, applicationOptions, applicationStatus, departmentHubs, leadDashboard, updateApplication, audit};
 }

@@ -266,6 +266,17 @@ test('Discord authentication, division qualifications, community reviews and Fiv
   const trainingList = async cookie => (await (await get('/api/training',cookie)).json()).records;
   const [request] = await trainingList(supervisorSession);
   assert.equal(request.division,'erpt');
+  assert.equal((await get('/api/lead-dashboard',memberSession)).status,403);
+  assert.equal((await get('/api/lead-dashboard',supervisorSession)).status,403);
+  membership.get(supervisor).roles.push('1566282684437766267');
+  const leadDashboard = await (await get('/api/lead-dashboard',supervisorSession)).json();
+  assert.deepEqual(leadDashboard.requests.map(item=>item.division),['erpt']);
+  assert.deepEqual(leadDashboard.applications,[]);
+  assert.deepEqual(leadDashboard.events,[]);
+  const scopeProfile = await (await get('/api/me',supervisorSession)).json();
+  assert.deepEqual(scopeProfile.development.memberships.map(item=>item.id),['erpt']);
+  assert.deepEqual(scopeProfile.development.leadScopes.map(item=>item.id),['erpt']);
+  assert.ok(scopeProfile.development.trainingPlan[0].qualifications.some(item=>item.name==='Standard Response Driver' && !item.held));
   assert.ok(request.reviewStatuses.includes('Signed off'));
   assert.deepEqual((await trainingList(memberSession))[0].reviewStatuses,[]);
   assert.equal((await post('/api/training/review',memberSession,{id:request.id,status:'Signed off'})).status,403);
@@ -327,6 +338,7 @@ test('Discord authentication, division qualifications, community reviews and Fiv
   assert.equal((await pushFleet(bridge)).status,200);
   assert.deepEqual((await (await get('/api/fivem/fleet',memberSession)).json()).snapshot.rows,
     [{name:'Response car',category:'Police',allowed:false,reason:'Go on duty first'}]);
+  assert.equal((await (await get('/api/fivem',memberSession)).json()).fleetCurrent,true);
   assert.equal((await (await get('/api/fivem/fleet?id=' + member,leaderSession)).json()).snapshot,null);
   assert.equal((await (await get(`/api/fivem?id=${member}`,leaderSession)).json()).player,null);
   const offline = {...player, observedAt:observedAt + 1000, online:false, cadAvailable:false, incidents:undefined};
@@ -334,6 +346,8 @@ test('Discord authentication, division qualifications, community reviews and Fiv
   assert.equal((await sync(bridge,[player])).status,200);
   const latest = await (await get('/api/fivem',memberSession)).json();
   assert.equal(latest.player.online,false);
+  assert.equal(latest.fleetCurrent,false);
+  assert.equal(latest.fleetCheckedAt,observedAt);
   assert.equal((await (await get('/api/fivem/fleet',memberSession)).json()).snapshot,null);
   assert.deepEqual(latest.player.incidents,[]);
 

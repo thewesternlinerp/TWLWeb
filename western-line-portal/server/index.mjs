@@ -7,7 +7,7 @@ import { guildId, isSnowflake, openSeal, readConfig, seal } from './config.mjs';
 import { createCommunity } from './community.mjs';
 import { createFiveMBridge } from './fivem.mjs';
 import { createTeamDirectory } from './team.mjs';
-import { heldQualifications, leadershipRoles, roleAccess, roleDepartments } from './qualifications.mjs';
+import { heldQualifications, leadershipRoles, memberDevelopment, roleAccess, roleDepartments } from './qualifications.mjs';
 
 const discordApi = 'https://discord.com/api/v10';
 const discordUserAgent = 'DiscordBot (https://github.com/thewesternlinerp/TWLWeb, 1.0.0)';
@@ -181,6 +181,7 @@ export function createHandler(config, fetchDiscord = fetch) {
       roles:roles.filter(role => auth.member.roles.includes(role.id) && role.id !== guildId).map(present),
       manageableRoles,
       qualifications:heldQualifications(roles.filter(role=>auth.member.roles.includes(role.id))).map(present),
+      development:memberDevelopment(auth,roles),
       roleDepartments:roleDepartments(auth.leadership,manageableRoles),
       applicationsEnabled:Boolean(config.applicationsChannel),
       announcementsEnabled:Boolean(config.announcementsChannel),
@@ -242,7 +243,8 @@ export function createHandler(config, fetchDiscord = fetch) {
       if (request.method === 'GET' && pathname === '/api/me') return reply(response,200,await profile(await authenticate(request)));
       if (request.method === 'GET' && pathname === '/api/fivem') {
         const auth = await authenticate(request);
-        return reply(response,200,{...fivem.profile(auth.id),fleetCheckedAt:fivem.fleet(auth.id).snapshot?.observedAt || null});
+        const fleet = fivem.fleet(auth.id);
+        return reply(response,200,{...fivem.profile(auth.id),fleetCheckedAt:fleet.lastSyncAt,fleetCurrent:Boolean(fleet.snapshot)});
       }
       if (request.method === 'POST' && pathname === '/api/fivem/sync') {
         fivem.verify(request.headers.authorization);
@@ -264,6 +266,9 @@ export function createHandler(config, fetchDiscord = fetch) {
       }
       if (request.method === 'GET' && pathname === '/api/department-hubs') {
         return reply(response,200,await community.departmentHubs(await authenticate(request)));
+      }
+      if (request.method === 'GET' && pathname === '/api/lead-dashboard') {
+        return reply(response,200,await community.leadDashboard(await authenticate(request)));
       }
       if (pathname === '/api/application-options') {
         if (request.method === 'GET') return reply(response,200,await community.applicationOptions(await authenticate(request)));

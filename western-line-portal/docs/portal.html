@@ -8,7 +8,7 @@
   <link rel="icon" href="media/roundel.png">
   <link rel="stylesheet" href="style.css?v=3">
   <link rel="stylesheet" href="portal.css?v=10">
-  <script type="module" src="portal.js?v=14"></script>
+  <script type="module" src="portal.js?v=15"></script>
 </head>
 <body class="portal-dashboard">
   <a href="#main" class="skip">Skip to content</a>
@@ -27,6 +27,8 @@
           <a href="#profile" data-view="profile" hidden>My profile</a>
           <a href="#fivem" data-view="fivem" hidden>FiveM activity</a>
           <a href="#department-hubs" data-view="department-hubs" hidden>Department hubs</a>
+          <a href="#my-division" data-view="my-division" hidden>My division</a>
+          <a href="#division-lead" data-view="division-lead" hidden>Lead dashboard</a>
           <a href="#training" data-view="training" hidden>Training &amp; qualifications</a>
           <a href="#applications" data-view="applications" hidden>Applications</a>
           <a href="#tickets" data-view="tickets" hidden>Support tickets</a>
@@ -91,6 +93,10 @@
               <a class="dashboard-action-card" id="overview-fivem" href="#fivem" hidden>
                 <h3>My FiveM activity</h3>
                 <p>Check playtime, character and CAD.</p>
+              </a>
+              <a class="dashboard-action-card" id="overview-my-division" href="#my-division" hidden>
+                <h3>My division</h3>
+                <p>Find your contacts, training and recruit checklist.</p>
               </a>
               <a class="dashboard-action-card" id="overview-applications" href="#applications" hidden>
                 <h3>Applications</h3>
@@ -203,6 +209,7 @@
           <div class="dashboard-panel" id="fivem-connection">
             <p id="fivem-bridge-status" role="status"></p>
             <p id="fivem-status" role="status"></p>
+            <p id="fivem-fleet-freshness" role="status"></p>
             <div class="dashboard-links">
               <button type="button" class="dashboard-button dashboard-button-quiet" id="fivem-refresh">Refresh activity</button>
               <a class="dashboard-button dashboard-button-quiet" href="https://cfx.re/join/vqqgxbx">Connect to FiveM</a>
@@ -234,6 +241,35 @@
           </section>
         </section>
 
+        <section id="my-division" class="dashboard-view" aria-labelledby="my-division-title" hidden>
+          <h1 id="my-division-title">My division</h1>
+          <div class="dashboard-overview-grid">
+            <section class="dashboard-panel"><h2>Your departments and divisions</h2><ul class="request-list" id="my-division-links"></ul><p id="my-division-empty"></p></section>
+            <section class="dashboard-panel"><h2>New recruit checklist</h2>
+              <ol class="request-list">
+                <li>Join The Western Line Discord and sign in <span class="request-status">Complete</span></li>
+                <li><a href="#applications" id="recruit-applications">Apply to a department</a><p id="recruit-membership"></p></li>
+                <li><a href="#training" id="recruit-training">Request induction or training</a><p id="recruit-induction"></p></li>
+                <li><a href="https://cfx.re/join/vqqgxbx">Join your first FiveM session</a><p id="recruit-fivem"></p></li>
+              </ol>
+            </section>
+          </div>
+          <section class="dashboard-panel dashboard-quick-start">
+            <h2>Training progression</h2>
+            <div id="division-training-progress"></div>
+            <div class="dashboard-links"><a id="division-training-request" href="#training" class="dashboard-button dashboard-button-primary">Request training</a></div>
+          </section>
+        </section>
+        <section id="division-lead" class="dashboard-view" aria-labelledby="division-lead-title" hidden>
+          <h1 id="division-lead-title">Lead dashboard</h1>
+          <p id="division-lead-scope"></p>
+          <div class="dashboard-links"><button type="button" id="division-lead-refresh" class="dashboard-button dashboard-button-quiet">Refresh dashboard</button></div>
+          <div class="dashboard-overview-grid">
+            <section class="dashboard-panel"><h2>Training queue</h2><p id="lead-requests-status" role="status"></p><ul class="request-list" id="lead-requests"></ul><a href="#training" class="dashboard-inline-link">Review training</a></section>
+            <section class="dashboard-panel"><h2>Open applications</h2><p id="lead-applications-status" role="status"></p><ul class="request-list" id="lead-applications"></ul><a href="#applications" class="dashboard-inline-link">Manage applications</a></section>
+            <section class="dashboard-panel"><h2>Upcoming sessions</h2><p id="lead-events-status" role="status"></p><ul class="request-list" id="lead-events"></ul><a href="#overview" class="dashboard-inline-link">Full calendar</a></section>
+          </div>
+        </section>
         <section id="department-hubs" class="dashboard-view" aria-labelledby="department-hubs-title" hidden>
           <h1 id="department-hubs-title">Department hubs</h1>
           <div class="dashboard-panel dashboard-form-panel">
