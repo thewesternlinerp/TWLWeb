@@ -195,20 +195,41 @@
 .department-rnli { --department-accent:#ff9f67; }
 .application-departments { display: grid; gap: .6rem; margin-top: .9rem; }
 .application-department {
-  display: block;
+  display: flex;
+  align-items: flex-start;
+  gap: .8rem;
   width: 100%;
-  min-height: 46px;
-  padding: .65rem .85rem;
-  border: 1px solid var(--department-accent);
-  border-inline-start-width: 4px;
-  border-radius: 7px;
-  background: color-mix(in srgb, var(--department-accent) 14%, var(--portal-field));
-  color: var(--department-accent);
-  font-weight: 720;
+  padding: 1rem;
+  border: 1px solid #f3d68d5c;
+  border-radius: 14px;
+  background: linear-gradient(150deg, #172341, #302033);
+  color: #f7f8fb;
   text-align: start;
   text-decoration: none;
 }
+a.application-department:hover { border-color: #f3d68d; }
+a.application-department:focus-visible { outline: 2px solid #f3d68d; outline-offset: 2px; }
 .application-department:disabled { opacity: 1; cursor: default; }
+.application-department-badge {
+  display: grid;
+  place-items: center;
+  flex: 0 0 2.65rem;
+  height: 2.65rem;
+  border-radius: 50%;
+  background: #10182b;
+  color: var(--department-accent);
+  font-size: .67rem;
+  font-weight: 800;
+}
+.application-department > span:last-child:not(.application-department-badge) {
+  display: grid;
+  gap: .25rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.application-department small { color: #f3d68d; font-size: .75rem; font-weight: 750; }
+.application-department strong { color: #f7f8fb; font-size: 1rem; line-height: 1.3; }
+.application-department strong + span { color: #d6dfed; font-size: .82rem; }
 .department-code {
   display: inline-block;
   padding: .18rem .38rem;

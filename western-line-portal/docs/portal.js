@@ -391,8 +391,18 @@ function announcementRow(post) {
 
 function applicationOption(option, canEditLinks) {
   const row = document.createElement('div');
-  const item = textNode(option.open ? 'a' : 'button', option.name + (option.open ? ' · Open' : ' · Closed'),
+  const item = textNode(option.open ? 'a' : 'button', '',
     'application-department department-' + option.department.replace('civilian','civ'));
+  const code = {highways:'NH', civilian:'CIV'}[option.department] || option.department.toUpperCase();
+  const badge = textNode('span', code, 'application-department-badge');
+  badge.setAttribute('aria-hidden', 'true');
+  const details = document.createElement('span');
+  details.append(
+    textNode('small', option.open ? 'Applications open' : 'Applications closed'),
+    textNode('strong', option.name)
+  );
+  if (option.open) details.append(textNode('span', 'Open application form →'));
+  item.append(badge, details);
   if (option.open) item.href = option.url;
   else {
     item.type = 'button';
