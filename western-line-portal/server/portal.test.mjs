@@ -121,7 +121,9 @@ test('Discord authentication, division qualifications, community reviews and Fiv
         permission_overwrites:[
           {id:guildId,type:0,allow:'0',deny:isChannelPrivate ? '1024' : '0'},
           {id:ownerRole,type:0,allow:'1024',deny:'0'},
-          {id:'1566156659204563014',type:0,allow:'1024',deny:'0'}
+          {id:'1566156659204563014',type:0,allow:'1024',deny:'0'},
+          {id:'1581379503849218130',type:0,allow:'1024',deny:'0'},
+          {id:'1581077142173782056',type:0,allow:'1024',deny:'0'}
         ]});
     }
     if (path === `/channels/${announcements}`) {
