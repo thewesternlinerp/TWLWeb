@@ -78,7 +78,7 @@ test('Discord authentication, division qualifications, community reviews and Fiv
     if (path === base + '/members') return Response.json([
       {user:{id:leader,username:'owner'},roles:[ownerRole]},
       {user:{id:developer,username:'developer'},roles:[developerRole,'1575717309044236358']},
-      {user:{id:member,username:'member'},roles:[]}
+      {user:{id:member,username:'member'},roles:['1581077142173782056','1581379503849218130','1566156669463822377']}
     ]);
     if (path === base + '/scheduled-events') {
       const event = {guild_id:guildId,status:1,scheduled_start_time:'2028-01-01T12:00:00Z'};
@@ -95,6 +95,11 @@ test('Discord authentication, division qualifications, community reviews and Fiv
         {id:role,name:'MET Member',permissions:'0',position:2},
         {id:adminRole,name:'Admin',permissions:'8',position:3},
         {id:developerRole,name:'Developer',permissions:'0',position:4},
+        {id:ownerRole,name:'Owner',permissions:'8',position:10},
+        {id:'1575717309044236358',name:'Developer Consultant',permissions:'0',position:5},
+        {id:'1581379503849218130',name:'Senior Management',permissions:'0',position:8},
+        {id:'1581077142173782056',name:'Management',permissions:'0',position:7},
+        {id:'1566156669463822377',name:'Administrator',permissions:'8',position:6},
         {id:erptQualification,name:'Standard Response Driver',permissions:'0',position:1},
         {id:rtpcQualification,name:'TPAC Qualified',permissions:'0',position:1}
       ]);
@@ -192,6 +197,8 @@ test('Discord authentication, division qualifications, community reviews and Fiv
   assert.deepEqual(directory.ownership.map(item=>item.id),[leader]);
   assert.deepEqual(directory.developers.map(item=>item.position),['Developer Consultant']);
   assert.deepEqual(directory.staff,[]);
+  assert.deepEqual(directory.management.map(item=>item.position),['Senior Management']);
+  assert.deepEqual(directory.administrators,[]);
   assert.equal((await login(leader,{validState:false})).headers.get('Location'),'/portal.html?auth=expired');
   assert.equal((await login(leader,{applications:true})).headers.get('Location'),'/portal.html#applications');
   assert.equal((await login('123450000000000099')).headers.get('Location'),'/portal.html?auth=not_member');
@@ -199,7 +206,7 @@ test('Discord authentication, division qualifications, community reviews and Fiv
   const leaderSession = session(await login(leader));
   const memberSession = session(await login(member));
   const profile = await (await get('/api/me',leaderSession)).json();
-  assert.deepEqual(profile.roles,[{id:role,name:'MET Member'}]);
+  assert.deepEqual(profile.roles,[{id:ownerRole,name:'Owner'},{id:role,name:'MET Member'}]);
   assert.equal(profile.leadership,true);
   assert.deepEqual(profile.manageableRoles.map(item => item.id),[role,erptQualification,rtpcQualification]);
   assert.equal(profile.manageableRoles.find(item => item.id === erptQualification).groupId,'erpt');
@@ -215,7 +222,7 @@ test('Discord authentication, division qualifications, community reviews and Fiv
   assert.equal(mutations.length,0);
   assert.equal((await post('/api/roles',leaderSession,change)).status,200);
   assert.match(mutations[0].headers['X-Audit-Log-Reason'], new RegExp(leader));
-  assert.deepEqual((await (await get('/api/me',memberSession)).json()).roles,profile.roles);
+  assert.deepEqual((await (await get('/api/me',memberSession)).json()).roles,[{id:role,name:'MET Member'}]);
   assert.equal((await post('/api/roles',leaderSession,{...change,action:'remove'})).status,200);
   assert.deepEqual((await (await get('/api/me',memberSession)).json()).roles,[]);
 

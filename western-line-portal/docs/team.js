@@ -29,7 +29,7 @@ async function renderTeam() {
     if (!response.ok) throw new Error('Team directory unavailable');
     const directory = await response.json();
     for (const section of sections) {
-      const members = directory[section.dataset.team];
+      const members = directory[section.dataset.team] || [];
       section.replaceChildren(...members.map(teamCard));
       if (!members.length) section.textContent = 'No current role holders.';
     }

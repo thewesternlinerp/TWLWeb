@@ -101,7 +101,13 @@ const serviceLeads = {
   lfb:['1566155679947821166','1566155690320338944','1577109079233532085'],
   highways:['1577147280333603017','1577147293201735730','1577147302131273944']
 };
-const metApplicationCommand = new Set(['1577104226155495504','1577104231658299468',...serviceLeads.met]);
+const serviceApplicationCommand = {
+  met:new Set(['1581035127784349737','1577104237681315920','1577104226155495504','1577104231658299468',...serviceLeads.met]),
+  las:new Set(['1577104207671197786','1577104217733210347']),
+  lfb:new Set(['1577109096484700281']),
+  civilian:new Set(['1578626404994519210','1578626410891972774','1578626410392588318'])
+};
+const metApplicationCommand = serviceApplicationCommand.met;
 const globalApplicationRoles = new Set(['1577109079233532085','1577109088033050717',
   ...serviceLeads.las,...serviceLeads.lfb,...serviceLeads.highways]);
 const serviceByRole = new Map(Object.entries(serviceRoles).flatMap(([service,ids]) => ids.map(id => [id,service])));
@@ -127,7 +133,7 @@ export const applicationTargets = departments.flatMap(({id,groups}) => [
 export function canManageApplication(auth,target) {
   const roles = new Set(auth.member.roles);
   if (auth.leadership || [...roles].some(id => globalApplicationRoles.has(id))) return true;
-  if (target.department === 'met' && [...roles].some(id => metApplicationCommand.has(id))) return true;
+  if ([...roles].some(id => serviceApplicationCommand[target.department]?.has(id))) return true;
   if (target.id === 'hems' && ['1572408508006268928','1576670226278260867'].some(id => roles.has(id))) return true;
   return target.members?.some(id => roles.has(id))
     && divisionApplicationRanks[target.department]?.some(id => roles.has(id));
@@ -224,7 +230,7 @@ const leadershipRoleGroups = new Map(divisions.flatMap(division =>
 const protectedRoles = new Set([
   ...leadershipRoles,
   ...globalApplicationRoles,
-  ...metApplicationCommand
+  ...Object.values(serviceApplicationCommand).flatMap(roles=>[...roles])
 ]);
 const divisionAuthority = new Set([
   ...divisions.flatMap(division => [...(division.ranks || []), ...(division.members || [])])
