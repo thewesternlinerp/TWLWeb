@@ -368,6 +368,11 @@ test('application command and service assignment scopes', () => {
   const auth = (...roles) => ({leadership:false,member:{roles}});
   const target = id => applicationTargets.find(item=>item.id===id);
   assert.ok(canManageApplication(auth('1566154327612072046',erptRole),target('erpt')));
+  assert.ok(canManageApplication(auth('1566282684437766267'),target('erpt')));
+  assert.ok(!canManageApplication(auth('1566282684437766267'),target('rtpc')));
+  assert.ok(!canManageApplication(auth('1566282684437766267'),target('met')));
+  assert.ok(canManageApplication(auth('1566282708919787570'),target('hart')));
+  assert.ok(canManageApplication(auth('1566282733976559798'),target('water-rescue')));
   assert.ok(!canManageApplication(auth(sergeantRole,erptRole),target('erpt')));
   assert.ok(!canManageApplication(auth('1566154327612072046',erptRole),target('rtpc')));
   for (const metCommand of ['1577104231658299468','1577104226155495504','1566153572687675402']) {

@@ -135,6 +135,7 @@ export function canManageApplication(auth,target) {
   if (auth.leadership || [...roles].some(id => globalApplicationRoles.has(id))) return true;
   if ([...roles].some(id => serviceApplicationCommand[target.department]?.has(id))) return true;
   if (target.id === 'hems' && ['1572408508006268928','1576670226278260867'].some(id => roles.has(id))) return true;
+  if (roles.has(target.members?.at(-1))) return true;
   return target.members?.some(id => roles.has(id))
     && divisionApplicationRanks[target.department]?.some(id => roles.has(id));
 }
