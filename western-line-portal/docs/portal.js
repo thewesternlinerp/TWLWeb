@@ -394,11 +394,11 @@ function applicationOption(option, canEditLinks) {
   const item = textNode(option.open ? 'a' : 'button', '',
     'application-department department-' + option.department.replace('civilian','civ'));
   const code = {highways:'NH', civilian:'CIV'}[option.department] || option.department.toUpperCase();
-  const badge = textNode('span', option.department === 'btp' ? '🚆' : code, 'application-department-badge');
+  const badge = textNode('span', option.department === 'civilian' ? '👤' : code, 'application-department-badge');
   badge.setAttribute('aria-hidden', 'true');
   const logo = {
     met:'department-met.png', las:'department-las.png', lfb:'department-lfb.png',
-    highways:'department-highways.png', rnli:'department-rnli.png', civilian:'roundel.png'
+    highways:'department-highways.png', rnli:'department-rnli.png', btp:'department-btp.png'
   }[option.department];
   if (logo) {
     const icon = document.createElement('img');

@@ -226,7 +226,7 @@ a.application-department:focus-visible { outline: 2px solid #f3d68d; outline-off
   height: 85%;
   object-fit: contain;
 }
-.department-btp .application-department-badge { font-size: 1.25rem; }
+.department-civ .application-department-badge { font-size: 1.25rem; }
 .application-department > span:last-child:not(.application-department-badge) {
   display: grid;
   gap: .25rem;
